@@ -1,0 +1,61 @@
+{
+  "name": "CampusFeeds",
+  "description": "A hyper-local food & event finder for UPitt and CMU students",
+  "version": "1.0.0",
+  "author": "CampusFeeds Team",
+  "structure": {
+    "backend": {
+      "language": "Python",
+      "framework": "FastAPI",
+      "database": "PostgreSQL",
+      "main_file": "backend/main.py",
+      "schema_file": "backend/schema.sql",
+      "requirements_file": "backend/requirements.txt",
+      "port": 8000
+    },
+    "frontend": {
+      "language": "Dart",
+      "framework": "Flutter",
+      "state_management": "Provider",
+      "pubspec_file": "frontend/pubspec.yaml",
+      "main_file": "frontend/lib/main.dart",
+      "design_system": "Material Design 3 + Custom 'Hunger-Driven' Theme"
+    }
+  },
+  "features": {
+    "mock_ai_parser": "Regex-based event classification (food tier, tags)",
+    "search_filtering": "By food tier, tags, location",
+    "event_card_component": "Hero emoji display, horizontal tag rail with color coding",
+    "state_management": "Provider pattern for events, filters, search",
+    "api_client": "HTTP-based connection to FastAPI backend"
+  },
+  "quick_start": {
+    "backend": [
+      "cd backend",
+      "pip install -r requirements.txt",
+      "createdb campusfeeds",
+      "psql campusfeeds < schema.sql",
+      "python main.py"
+    ],
+    "frontend": [
+      "cd frontend",
+      "flutter pub get",
+      "flutter run"
+    ]
+  },
+  "api_endpoints": [
+    "GET /events - List all events",
+    "GET /events/{id} - Get event details",
+    "GET /events/filter/by-tag - Filter by tag",
+    "POST /analyze - Analyze event text",
+    "GET /health - Health check",
+    "GET /stats - Event statistics"
+  ],
+  "theme_colors": {
+    "primary": "#FF5722 (Orange - Appetite Stimulation)",
+    "dietary_tags": "#4CAF50 (Green)",
+    "restriction_tags": "#E53935 (Red)",
+    "access_tags": "#1976D2 (Blue)",
+    "event_type_tags": "#9C27B0 (Purple)"
+  }
+}
