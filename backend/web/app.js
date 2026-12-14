@@ -50,7 +50,7 @@ $('#key').open = !mobile();
 const map = L.map('map', {
   zoomControl: false,
   zoomSnap: 0.25,
-  minZoom: 11,
+  minZoom: 3,
   maxZoom: 19,
   attributionControl: true,
 }).setView([39.5, -96], 4);
