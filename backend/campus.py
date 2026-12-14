@@ -1,7 +1,8 @@
-"""Public, in-person Pittsburgh calendar adapters. No user credentials or geocoding."""
+"""Public, in-person campus calendar adapters for US cities. No user credentials or geocoding."""
 
 import hashlib
 import json
+import math
 import re
 import ssl
 from datetime import datetime, time, timedelta, timezone
@@ -17,10 +18,35 @@ from icalendar import Calendar
 ET = ZoneInfo("America/New_York")
 DAYS = 14
 TLS = ssl.create_default_context()
-if not TLS.get_ca_certs():
-    TLS.load_verify_locations(certifi.where())
+# Some local Python builds lack intermediate certificates that university servers rely on.
+TLS.load_verify_locations(certifi.where())
 
-# Building centroids from published Pitt Localist and CMU calendar coordinates.
+# Each region is a metro area: its map center and how far from it (km) an event may be.
+REGIONS = {
+    "pittsburgh": {"name": "Pittsburgh", "state": "PA", "center": (40.4439, -79.9515), "radius": 3.5, "schools": ["Pitt", "CMU", "Carnegie Museum"]},
+    "new-york": {"name": "New York", "state": "NY", "center": (40.7295, -73.9965), "radius": 12, "schools": ["NYU"]},
+    "boston": {"name": "Boston", "state": "MA", "center": (42.3500, -71.0800), "radius": 10, "schools": ["MIT", "Northeastern"]},
+    "bay-area": {"name": "San Francisco Bay Area", "state": "CA", "center": (37.6300, -122.2100), "radius": 60, "schools": ["Stanford", "Berkeley"]},
+    "chicago": {"name": "Chicago", "state": "IL", "center": (41.7886, -87.5987), "radius": 15, "schools": ["UChicago"]},
+    "los-angeles": {"name": "Los Angeles", "state": "CA", "center": (34.0224, -118.2851), "radius": 20, "schools": ["USC"]},
+    "washington-dc": {"name": "Washington", "state": "DC", "center": (38.8997, -77.0486), "radius": 12, "schools": ["George Washington University"]},
+    "austin": {"name": "Austin", "state": "TX", "center": (30.2849, -97.7341), "radius": 15, "schools": ["UT Austin"]},
+    "houston": {"name": "Houston", "state": "TX", "center": (29.7174, -95.4018), "radius": 15, "schools": ["Rice"]},
+    "providence": {"name": "Providence", "state": "RI", "center": (41.8268, -71.4025), "radius": 10, "schools": ["Brown"]},
+    "ithaca": {"name": "Ithaca", "state": "NY", "center": (42.4534, -76.4735), "radius": 10, "schools": ["Cornell"]},
+    "boulder": {"name": "Boulder", "state": "CO", "center": (40.0076, -105.2659), "radius": 12, "schools": ["CU Boulder"]},
+    "miami": {"name": "Miami", "state": "FL", "center": (25.7562, -80.3755), "radius": 25, "schools": ["FIU"]},
+}
+
+
+def km(a, b):
+    """Great-circle distance in kilometers."""
+    lat1, lng1, lat2, lng2 = map(math.radians, (*a, *b))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
+    return 12742 * math.asin(math.sqrt(h))
+
+
+# Pittsburgh building centroids from published Pitt Localist and CMU calendar coordinates.
 VENUES = {
     "william pitt union": (40.443483, -79.954823),
     "cathedral of learning": (40.444422, -79.954810),
@@ -69,14 +95,14 @@ def url(value):
     return value if parsed.scheme in ("http", "https") and parsed.hostname else ""
 
 
-def locate(place, coords):
+def locate(place, coords, region="pittsburgh"):
     if re.search(
         r"sign in to download|location.*private|\b(?:UPJ|Johnstown|Bradford|Greensburg|Titusville)\b",
         place,
         re.IGNORECASE,
     ):
         return None
-    if not coords or not all(coords):
+    if (not coords or not all(coords)) and region == "pittsburgh":
         coords = next(
             (
                 p
@@ -85,9 +111,14 @@ def locate(place, coords):
             ),
             None,
         )
-    if coords:
+    if coords and all(coords):
         lat, lng = map(float, coords)
-        if 40.428 < lat < 40.462 and -79.975 < lng < -79.920:
+        area = REGIONS[region]
+        if region == "pittsburgh":
+            inside = 40.428 < lat < 40.462 and -79.975 < lng < -79.920
+        else:
+            inside = km((lat, lng), area["center"]) <= area["radius"]
+        if inside:
             return lat, lng
     return None
 
@@ -129,6 +160,41 @@ def food_label(description):
     return ""
 
 
+# What people come looking for. An event can carry several of these. Titles use the
+# broad pattern. Descriptions only count for networking and career, and only with
+# phrases that rarely mean anything else.
+INTERESTS = (
+    (
+        "Networking",
+        r"network|mixer|meet[- ](?:and|&)[- ]greet|meet ?up|happy hour|alumni|coffee chats?|reception|mingle",
+        r"networking|network with|mixer|meet[- ](?:and|&)[- ]greet|happy hour|coffee chats?|mingle with",
+    ),
+    (
+        "Career",
+        r"career|recruit(?:ing|ers?|ment fair)?\b|info(?:rmation)? session|employer|internship|job fair|hiring|r[eé]sum[eé]|mock interview|industry night|startup|entrepreneur",
+        r"career fair|career development|recruiters|employers|internships?\b|job opportunit|r[eé]sum[eé] review|hiring managers",
+    ),
+    (
+        "Talks",
+        r"lecture|seminar|talk\b|talks\b|colloqui|symposium|panel|workshop|conference|speaker|keynote|fireside|forum|book (?:launch|talk)|defense",
+        None,
+    ),
+    ("Social", r"party|social|game night|board games?|picnic|celebrat|festival|trivia|karaoke|potluck|brunch|gathering|bond", None),
+    ("Arts", r"music|concert|exhibit|film|screening|dance|theat(?:er|re)|performance|museum|gallery|recital|choir|orchestra|\bart\b|\barts\b", None),
+    ("Wellness", r"yoga|meditat|wellness|well-being|fitness|mindful|run club|support group|self-care", None),
+)
+
+
+def interests(title, summary=""):
+    found = []
+    for label, in_title, in_summary in INTERESTS:
+        if re.search(in_title, title, re.IGNORECASE) or (
+            in_summary and re.search(in_summary, summary, re.IGNORECASE)
+        ):
+            found.append(label)
+    return found
+
+
 def kind(title):
     for label, pattern in (
         ("Social", r"game|social|gathering|coffee|party|picnic|mixer|breakfast"),
@@ -157,10 +223,20 @@ def local(value):
 
 
 def event(
-    campus, title, place, coords, start, end, link, summary="", image="", all_day=False
+    campus,
+    title,
+    place,
+    coords,
+    start,
+    end,
+    link,
+    summary="",
+    image="",
+    all_day=False,
+    region="pittsburgh",
 ):
     title, place, link = text(title), text(place), url(link)
-    point = locate(place, coords)
+    point = locate(place, coords, region)
     if not (title and place and point and start and link):
         return
     start = local(start)
@@ -197,15 +273,17 @@ def event(
         "url": link,
         "image": url(image),
         "category": kind(title),
+        "tags": interests(title, summary),
         "food": food,
         "foodNote": note,
         "summary": summary[:600],
     }
 
 
-def pitt():
+def localist(base, campus, region):
+    """Any Localist calendar: the public JSON API, 14 days ahead, in-person only."""
     for page in range(1, 9):
-        path = f"https://calendar.pitt.edu/api/2/events?days={DAYS}&pp=100"
+        path = f"{base}/api/2/events?days={DAYS}&pp=100"
         payload = json.loads(get(path + (f"&page={page}" if page > 1 else "")))
         for entry in payload["events"]:
             e = entry["event"]
@@ -224,7 +302,7 @@ def pitt():
                 if not instance.get("start") or instance.get("canceled"):
                     continue
                 yield event(
-                    "Pitt",
+                    campus,
                     e["title"],
                     place,
                     (geo.get("latitude"), geo.get("longitude")),
@@ -236,13 +314,28 @@ def pitt():
                     e.get("description_text") or e.get("description"),
                     e.get("photo_url"),
                     instance.get("all_day"),
+                    region,
                 )
         if not payload.get("page", {}).get("next_page"):
             break
 
 
-def calendar_events(source, campus, today):
-    for e in Calendar.from_ical(get(source)).walk("VEVENT"):
+def pitt():
+    return localist("https://calendar.pitt.edu", "Pitt", "pittsburgh")
+
+
+def complete(data):
+    """Some feeds stop mid-file. Keep every finished event and close the calendar."""
+    if b"END:VCALENDAR" in data[-200:]:
+        return data
+    end = data.rfind(b"END:VEVENT")
+    if end < 0:
+        return data
+    return data[: end + len(b"END:VEVENT")] + b"\r\nEND:VCALENDAR\r\n"
+
+
+def calendar_events(source, campus, today, region="pittsburgh"):
+    for e in Calendar.from_ical(complete(get(source))).walk("VEVENT"):
         if str(e.get("status", "")).upper() == "CANCELLED" or not e.get("DTSTART"):
             continue
         start = e.decoded("DTSTART")
@@ -266,6 +359,7 @@ def calendar_events(source, campus, today):
             e.get("description", ""),
             image,
             not isinstance(start, datetime),
+            region,
         )
 
 
@@ -308,28 +402,61 @@ def museum():
         )
 
 
+def livewhale(base, campus, region):
+    return lambda today: calendar_events(f"{base}/live/ical/events", campus, today, region)
+
+
+def localist_source(base, campus, region):
+    return lambda today: localist(base, campus, region)
+
+
+# name: (home page, loader(today), region)
 SOURCES = {
-    "Pitt Calendar": ("https://calendar.pitt.edu/", lambda today: pitt()),
+    "Pitt Calendar": ("https://calendar.pitt.edu/", lambda today: pitt(), "pittsburgh"),
     "CMU Events": (
         "https://events.cmu.edu/",
         lambda today: calendar_events(
             "https://events.cmu.edu/live/ical/events", "CMU", today
         ),
+        "pittsburgh",
     ),
     "TartanConnect": (
         "https://tartanconnect.cmu.edu/",
         lambda today: calendar_events(
             "https://tartanconnect.cmu.edu/ical/tepper/ical_tepper.ics", "CMU", today
         ),
+        "pittsburgh",
     ),
     "Pitt Experience": (
         "https://experience.pitt.edu/",
         lambda today: calendar_events(
             "https://experience.pitt.edu/ical/pitt/ical_pitt.ics", "Pitt", today
         ),
+        "pittsburgh",
     ),
     "Carnegie Museum of Natural History": (
         "https://carnegiemnh.org/events/",
         lambda today: museum(),
+        "pittsburgh",
     ),
 }
+
+# Other cities: university calendars on Localist or LiveWhale with public feeds.
+for name, base, kind_, campus, region in (
+    ("NYU Events", "https://events.nyu.edu", "livewhale", "NYU", "new-york"),
+    ("MIT Events", "https://calendar.mit.edu", "localist", "MIT", "boston"),
+    ("Northeastern Events", "https://calendar.northeastern.edu", "localist", "Northeastern", "boston"),
+    ("Stanford Events", "https://events.stanford.edu", "localist", "Stanford", "bay-area"),
+    ("Berkeley Events", "https://events.berkeley.edu", "livewhale", "Berkeley", "bay-area"),
+    ("UChicago Events", "https://events.uchicago.edu", "livewhale", "UChicago", "chicago"),
+    ("USC Events", "https://calendar.usc.edu", "localist", "USC", "los-angeles"),
+    ("GW Events", "https://calendar.gwu.edu", "localist", "GW", "washington-dc"),
+    ("UT Austin Events", "https://calendar.utexas.edu", "localist", "UT Austin", "austin"),
+    ("Rice Events", "https://events.rice.edu", "livewhale", "Rice", "houston"),
+    ("Brown Events", "https://events.brown.edu", "livewhale", "Brown", "providence"),
+    ("Cornell Events", "https://events.cornell.edu", "localist", "Cornell", "ithaca"),
+    ("CU Boulder Events", "https://calendar.colorado.edu", "localist", "CU Boulder", "boulder"),
+    ("FIU Events", "https://calendar.fiu.edu", "localist", "FIU", "miami"),
+):
+    loader = (livewhale if kind_ == "livewhale" else localist_source)(base, campus, region)
+    SOURCES[name] = (base + "/", loader, region)

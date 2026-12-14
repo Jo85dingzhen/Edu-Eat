@@ -1,8 +1,8 @@
-# EduEat · Pittsburgh campus map
+# EduEat · Free food & campus events map
 
 **Live site: <https://jo85dingzhen.github.io/Edu-Eat/>**
 
-Explore Pitt, CMU and nearby events on a live map. Filter by date or food availability, save an event and open the original listing. On macOS, launch **Open-EduEat.command**. See [map setup and sources](MAP.md) for other platforms and data coverage.
+Find free food, networking, career events and talks on a map of campus events in 13 US cities, including Pittsburgh, New York, Boston, the Bay Area and Chicago. Start from your location or search a place, filter by what you are after, save an event and open the original listing. On macOS, launch **Open-EduEat.command**. See [map setup and sources](MAP.md) for other platforms and data coverage.
 
 ## Original CampusFeeds mobile prototype
 

@@ -118,11 +118,26 @@ header {
 }
 .city {
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 600;
   border-left: 1px solid #d9dfdc;
   padding-left: 23px;
   height: 24px;
   letter-spacing: -0.3px;
+  white-space: nowrap;
+  border-radius: 0;
+}
+.city span {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.city .ico:last-child {
+  width: 15px;
+  color: var(--muted);
+}
+.city:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .city .ico {
   color: var(--green);
@@ -253,10 +268,26 @@ h2 {
   color: #152f28;
   box-shadow: 0 1px 4px #142f2324;
 }
+#food {
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -23px;
+  padding: 0 23px 2px;
+  mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 26px), transparent);
+}
+#food::-webkit-scrollbar {
+  display: none;
+}
 #food button {
   border: 1px solid #dfe5e0;
   border-radius: 20px;
   letter-spacing: -0.15px;
+  flex: none;
+  padding: 0 12px;
+  gap: 5px;
+}
+#food button:not(.active):hover {
+  background: #f3f7f5;
 }
 #food .active,
 #campus .active {
@@ -267,14 +298,29 @@ h2 {
 #food button[data-food]:not(.active) .ico {
   color: #de5521;
 }
+#food button[data-interest]:not(.active) .ico {
+  color: var(--green);
+}
 #food .ico,
 #dates .ico {
   width: 15px;
   height: 15px;
 }
-#food #filters {
-  flex: 0 0 35px;
-  border-radius: 50%;
+#campus {
+  max-width: calc(100% - 44px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#campus button {
+  flex: none;
+}
+.place em {
+  font-style: normal;
+  font-weight: 650;
+  color: var(--green);
+  white-space: nowrap;
+  margin-left: auto;
+  padding-left: 6px;
 }
 .meta {
   font-size: 12px;
@@ -457,6 +503,18 @@ h2 {
 .tag.Social {
   background: #fff4d9;
   color: #85601b;
+}
+.tag.Networking {
+  background: #e4f4f7;
+  color: #1d6b7a;
+}
+.tag.Career {
+  background: #eef0ff;
+  color: #4a4fa8;
+}
+.tag.Talks {
+  background: #eaf1ff;
+  color: #3763a2;
 }
 .tags {
   display: flex;
@@ -798,15 +856,147 @@ dialog::backdrop {
   font: 800 18px Manrope;
   margin-bottom: 7px;
 }
+.empty .row {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
 .empty button {
-  margin: 14px auto;
   color: var(--green);
   background: #edf5f1;
   padding: 10px 16px;
+  border-radius: 10px;
+  flex: none;
+}
+/* Start screen and city picker */
+#contents .lead {
+  margin: 4px 0 16px;
+  font-size: 14px;
+}
+#contents .cta .ico {
+  width: 17px;
+  height: 17px;
+}
+#contents .field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f5f7f6;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 12px;
+  margin: 6px 0 0;
+}
+#contents .field:focus-within {
+  border-color: var(--green);
+}
+#contents .field .ico {
+  width: 16px;
+  color: var(--muted);
+  flex: none;
+}
+#contents .field input {
+  border: 0;
+  margin: 0;
+  padding: 12px 0;
+  background: none;
+  outline: none;
+}
+#contents .note {
+  margin: 8px 0 0;
+  min-height: 1em;
+  color: #9a4a1d;
+}
+#contents .note:empty {
+  display: none;
+}
+.link {
+  color: var(--green);
+  text-decoration: underline;
+  font-weight: 650;
+}
+.goal {
+  margin-top: 16px;
+}
+.goal .row {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.goal button {
+  border: 1px solid #dfe5e0;
+  border-radius: 20px;
+  padding: 0 12px;
+  height: 33px;
+  flex: none;
+  gap: 5px;
+}
+.goal .active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.goal .ico {
+  width: 15px;
+}
+#cityList {
+  margin-top: 16px;
+  max-height: min(38vh, 330px);
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+.pick {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  justify-items: start;
+}
+.pick:hover {
+  background: #f4f8f6;
+}
+.pick small {
+  grid-column: 1;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+.pick span {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  font-size: 12px;
+  color: var(--green);
+  background: #edf5f1;
+  border-radius: 20px;
+  padding: 2px 9px;
+}
+.pick span::after {
+  content: ' events';
+  font-weight: 500;
+}
+.credit {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.credit a,
+.link {
+  display: inline;
+}
+.credit a {
+  text-decoration: underline;
 }
 @media (max-width: 950px) {
   .city {
-    display: none;
+    padding-left: 14px;
+  }
+  .city span {
+    max-width: 130px;
   }
   header {
     height: 66px;
@@ -982,8 +1172,8 @@ dialog::backdrop {
   }
 }
 @media (max-width: 370px) {
-  .city {
-    display: none;
+  .city span {
+    max-width: 90px;
   }
   #food {
     gap: 3px;

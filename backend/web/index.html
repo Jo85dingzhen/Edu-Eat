@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>EduEat · Pittsburgh campus map</title>
+    <title>EduEat · Free food &amp; campus events near you</title>
+    <meta name="description" content="Find free food, networking and campus events on a map, in Pittsburgh, New York, Boston, the Bay Area and more US cities." />
     <meta name="theme-color" content="#fffefa" />
     <link rel="icon" href="logo.svg" />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
@@ -17,7 +18,7 @@
   <body>
     <header>
       <a class="brand" href="./"><img src="logo.svg" alt="" />Edu<span>Eat</span></a>
-      <span class="city"><i data-i="map-pin"></i>Pittsburgh, PA</span>
+      <button class="city" id="city" title="Change city"><i data-i="map-pin"></i><span id="cityName">Choose a city</span><i data-i="chevron-down"></i></button>
       <label id="search"
         ><i data-i="search"></i
         ><input
@@ -43,13 +44,15 @@
             ><button data-date="today">Today</button><button data-date="tomorrow">Tomorrow</button
             ><button id="choose" aria-label="Choose date"><i data-i="calendar-days"></i></button>
           </div>
-          <div class="row" id="food">
-            <button data-food="all" class="active">All</button
-            ><button data-food="free"><i data-i="utensils"></i>Free food</button
-            ><button data-food="provided"><i data-i="coffee"></i>Food provided</button
-            ><button id="filters" title="Filter by category" aria-label="Filter by category">
-              <i data-i="sliders-horizontal"></i>
-            </button>
+          <div class="row" id="food" role="group" aria-label="What are you looking for?">
+            <button data-food="free" class="food"><i data-i="utensils"></i>Free food</button
+            ><button data-food="provided" class="food"><i data-i="coffee"></i>Any food</button
+            ><button data-interest="Networking"><i data-i="users-round"></i>Networking</button
+            ><button data-interest="Career"><i data-i="sparkles"></i>Career</button
+            ><button data-interest="Talks"><i data-i="graduation-cap"></i>Talks</button
+            ><button data-interest="Social"><i data-i="music"></i>Social</button
+            ><button data-interest="Arts"><i data-i="drama"></i>Arts</button
+            ><button data-interest="Wellness"><i data-i="heart-pulse"></i>Wellness</button>
           </div>
         </section>
         <div class="meta">
@@ -60,12 +63,9 @@
         </div>
         <div id="feed"></div>
       </aside>
-      <section id="canvas" aria-label="Pittsburgh interactive event map">
+      <section id="canvas" aria-label="Interactive event map">
         <div id="map"></div>
-        <nav id="campus" aria-label="Area">
-          <button class="active" data-place="all">All areas</button><button data-place="Pitt">Pitt</button
-          ><button data-place="CMU">CMU</button><button data-place="Nearby">Nearby</button>
-        </nav>
+        <nav id="campus" aria-label="School"></nav>
         <div id="tools">
           <button id="fit" title="Fit events" aria-label="Fit events"><i data-i="scan"></i></button>
           <button id="locate" title="My location" aria-label="My location">

@@ -34,7 +34,7 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v5
       - name: Build site and calendar snapshot
-        run: python backend/build_static.py _site --previous "${{ steps.pages.outputs.base_url }}/calendar.json"
+        run: python backend/build_static.py _site --previous "${{ steps.pages.outputs.base_url }}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

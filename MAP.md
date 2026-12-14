@@ -1,10 +1,47 @@
-# EduEat · Pittsburgh
+# EduEat · Campus events map
 
-The map shows events with public locations around Pitt, CMU and the neighboring Carnegie complex. The browser displays a rolling 14-day window in Pittsburgh time. On a phone, tap **Map** or **List** for a larger view. Select a marker to see the event, switch between nearby sessions, open the organizer’s page or get walking directions.
+The map shows public, in-person campus events in 13 US cities over a rolling 14-day window. On a phone, tap **Map** or **List** for a larger view. Select a marker to see the event, switch between nearby sessions, open the organizer’s page or get walking directions.
+
+## Getting started
+
+On the first visit, a start screen asks where to look:
+
+- **Use my location** picks the covered city you are in. The location stays in the browser and also shows walking distances on each event.
+- **Search** accepts a city, school or address. Covered cities and schools match instantly. Anything else is looked up with OpenStreetMap Nominatim. If the place is outside coverage, the app names the closest covered city and its distance.
+- **I’m looking for** (Free food, Networking, Career or Anything) sets the first filter.
+
+The city button in the header reopens the picker. The choice is remembered, and links carry it as `?city=boston`.
+
+## Cities
+
+| City | Schools (calendar system) |
+| --- | --- |
+| Pittsburgh, PA | Pitt (Localist), CMU (LiveWhale), Pitt Experience, TartanConnect, Carnegie Museum of Natural History |
+| New York, NY | NYU (LiveWhale) |
+| Boston, MA | MIT, Northeastern (Localist) |
+| San Francisco Bay Area, CA | Stanford (Localist), Berkeley (LiveWhale) |
+| Chicago, IL | UChicago (LiveWhale) |
+| Los Angeles, CA | USC (Localist) |
+| Washington, DC | George Washington University (Localist) |
+| Austin, TX | UT Austin (Localist) |
+| Houston, TX | Rice (LiveWhale) |
+| Providence, RI | Brown (LiveWhale) |
+| Ithaca, NY | Cornell (Localist) |
+| Boulder, CO | CU Boulder (Localist) |
+| Miami, FL | FIU (Localist) |
+
+To add a city, add it to `REGIONS` in `backend/campus.py` with a center, radius and school list. Then add its calendars to the list at the end of the file. Any Localist site (`/api/2/events`) or LiveWhale site (`/live/ical/events`) works without new code. Only events whose listing has coordinates inside the radius are mapped. Pittsburgh also matches known building names.
+
+## Filters
+
+The chip row combines a food filter with one topic. Tap a chip again to turn it off.
+
+- **Free food** and **Any food** read the listing text, as described below.
+- **Networking**, **Career**, **Talks**, **Social**, **Arts** and **Wellness** come from keywords in the title. Networking and career also read a few strong phrases in the description, such as “networking” or “recruiters”. An event can have several topics.
 
 ## Live site
 
-The map is published at <https://jo85dingzhen.github.io/Edu-Eat/> by `.github/workflows/pages.yml`. GitHub Actions runs `backend/build_static.py` on every push to `main` and about every 30 minutes. It copies `backend/web` and writes `calendar.json`, a snapshot of the public calendars. A calendar that fails keeps its last published events for up to 24 hours. The browser drops events that ended after the snapshot was built. GitHub pauses scheduled workflows in a repository with no activity for 60 days. Re-enable it from the Actions tab.
+The map is published at <https://jo85dingzhen.github.io/Edu-Eat/> by `.github/workflows/pages.yml`. GitHub Actions runs `backend/build_static.py` on every push to `main` and about every 30 minutes. It copies `backend/web` and writes `data/regions.json` plus one snapshot per city, such as `data/boston.json`. A calendar that fails keeps its last published events for up to 24 hours. The browser drops events that ended after the snapshot was built. GitHub pauses scheduled workflows in a repository with no activity for 60 days. Re-enable it from the Actions tab.
 
 ## Map key
 
@@ -27,7 +64,7 @@ python -m pip install -r backend/map-requirements.txt
 python backend/map_app.py
 ```
 
-The map also runs at `/map/` under the original FastAPI app when its updated requirements are installed. The Flutter sample feed remains separate. The browser map needs a Python process and internet access. No database, sign-in, map token or mobile build is required.
+The local server fetches a city’s calendars when that city is first opened. The map also runs at `/map/` under the original FastAPI app when its updated requirements are installed. The Flutter sample feed remains separate. The browser map needs a Python process and internet access. No database, sign-in, map token or mobile build is required.
 
 ## How the results work
 
@@ -43,8 +80,8 @@ The server reads [Pitt Calendar](https://calendar.pitt.edu/), [CMU Events](https
 
 Locally, the browser checks the calendar API on load and once a minute while visible. The server fetches sources independently every ten minutes on demand. Refresh allows a recheck after one minute. Failed sources retain up to 24 hours of in-memory results, with a warning. Click the update time for individual feed status. The app removes expired events even during a feed outage.
 
-The endpoint is `GET /api/calendar` (also served as `/calendar.json`, the same path the static site uses) or `GET /map/api/calendar` under the original server. Live tests can depend on school schedules. Run the offline checks with `python -m unittest discover -s backend/tests -v`.
+Locally, `GET /data/regions.json` lists cities and `GET /data/<city>.json` returns one city, the same paths the static site uses. `GET /api/calendar?region=<city>` remains for the original server at `/map/api/calendar`. Live tests can depend on school schedules. Run the offline checks with `python -m unittest discover -s backend/tests -v`.
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The basemap is the [OpenFreeMap](https://openfreemap.org/) Positron style with small streets, shops and place labels removed, drawn with MapLibre GL JS through maplibre-gl-leaflet. Leaflet 1.9.4, MapLibre, Lucide icons, Inter and Manrope licenses ship beside the assets in `backend/web`. Event imagery and descriptions come from the linked listings.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The basemap is the [OpenFreeMap](https://openfreemap.org/) Positron style, recolored so parks and woods are green, water is blue and campuses are pale yellow. Shops, transit and place labels are removed. Place search uses [Nominatim](https://nominatim.org/). The map is drawn with MapLibre GL JS through maplibre-gl-leaflet. Leaflet 1.9.4, MapLibre, Lucide icons, Inter and Manrope licenses ship beside the assets in `backend/web`. Event imagery and descriptions come from the linked listings.

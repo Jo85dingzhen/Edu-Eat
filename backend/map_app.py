@@ -6,13 +6,13 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 
 if __package__:
-    from .campus import DAYS, ET, SOURCES
+    from .campus import DAYS, ET, REGIONS, SOURCES
 else:
-    from campus import DAYS, ET, SOURCES
+    from campus import DAYS, ET, REGIONS, SOURCES
 
 log = logging.getLogger("uvicorn.error")
 
@@ -47,10 +47,16 @@ class CalendarCache:
                     events=records, updated=datetime.now(ET), busy=False, error=False
                 )
 
-    def refresh(self, manual=False):
+    def region(self, name):
+        source = self.sources[name]
+        return source[2] if len(source) > 2 else None
+
+    def refresh(self, manual=False, region=None):
         now = datetime.now(ET)
         with self.lock:
             for name, state in self.state.items():
+                if region and self.region(name) != region:
+                    continue
                 last = state["attempted"]
                 delay = 60 if manual or state["error"] else 600
                 if state["busy"] or (
@@ -64,12 +70,14 @@ class CalendarCache:
                     target=self.load, args=(name, now.date()), daemon=True
                 ).start()
 
-    def snapshot(self, now):
+    def snapshot(self, now, region=None):
         today = now.date()
         last = today + timedelta(days=DAYS)
         events, reports = {}, []
         with self.lock:
             for name, state in self.state.items():
+                if region and self.region(name) != region:
+                    continue
                 updated = state["updated"]
                 expired = not updated or now - updated > timedelta(hours=24)
                 reports.append(
@@ -92,6 +100,7 @@ class CalendarCache:
                         continue
                     events.setdefault(item["id"], item)
         return {
+            "region": region,
             "events": sorted(events.values(), key=lambda e: e["start"]),
             "sources": reports,
             "today": today,
@@ -103,21 +112,37 @@ class CalendarCache:
 cache = CalendarCache(SOURCES)
 
 
+def regions():
+    """Covered cities and the schools whose calendars feed each one."""
+    return [dict(area, id=key) for key, area in REGIONS.items()]
+
+
 @asynccontextmanager
 async def lifespan(app):
-    cache.refresh()
+    cache.refresh(region="pittsburgh")
     yield
 
 
 app = FastAPI(title="EduEat Pittsburgh", lifespan=lifespan)
 
 
-@app.get("/calendar.json")
-@app.get("/api/calendar")
-def calendar(response: Response, refresh: bool = False):
+@app.get("/data/regions.json")
+def region_list():
+    return regions()
+
+
+@app.get("/data/{region}.json")
+def region_calendar(region: str, response: Response, refresh: bool = False):
+    if region not in REGIONS:
+        raise HTTPException(404)
     response.headers["Cache-Control"] = "no-store"
-    cache.refresh(refresh)
-    return cache.snapshot(datetime.now(ET))
+    cache.refresh(refresh, region)
+    return cache.snapshot(datetime.now(ET), region)
+
+
+@app.get("/api/calendar")
+def calendar(response: Response, refresh: bool = False, region: str = "pittsburgh"):
+    return region_calendar(region, response, refresh)
 
 
 app.mount(

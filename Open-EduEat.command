@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 url="http://127.0.0.1:8787/"
 ready() {
-    curl --max-time 2 -fsS "$url" 2>/dev/null | grep -q 'EduEat · Pittsburgh campus map'
+    curl --max-time 2 -fsS "$url" 2>/dev/null | grep -q 'EduEat · Free food'
 }
 if ready; then
     open "$url"

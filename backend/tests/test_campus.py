@@ -46,6 +46,31 @@ class CampusTest(unittest.TestCase):
         )
         self.assertFalse(campus.url("javascript:alert(1)"))
 
+    def test_regions_and_interests(self):
+        nyu = (40.7295, -73.9973)
+        self.assertEqual(campus.locate("Bobst Library", nyu, "new-york"), nyu)
+        self.assertIsNone(campus.locate("Bobst Library", nyu, "boston"))
+        self.assertIsNone(campus.locate("Hunt Library", None, "new-york"))
+        self.assertEqual(
+            campus.interests("Career Fair & Networking Reception"),
+            ["Networking", "Career"],
+        )
+        self.assertEqual(
+            campus.interests("Dissertation Defense", "A reception follows."), ["Talks"]
+        )
+        self.assertEqual(
+            campus.interests("Lecture", "Network with recruiters after."),
+            ["Networking", "Career", "Talks"],
+        )
+        for source in campus.SOURCES.values():
+            self.assertIn(source[2], campus.REGIONS)
+
+    def test_truncated_feed(self):
+        cut = b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:A\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMM"
+        fixed = campus.complete(cut)
+        self.assertTrue(fixed.endswith(b"END:VEVENT\r\nEND:VCALENDAR\r\n"))
+        self.assertEqual(campus.complete(fixed), fixed)
+
     def test_ics(self):
         ics = b"""BEGIN:VCALENDAR
 VERSION:2.0
