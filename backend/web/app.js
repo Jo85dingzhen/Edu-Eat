@@ -35,6 +35,8 @@ try {
   saved = new Set(JSON.parse(localStorage.getItem('edu-saved-v1') || '[]'));
 } catch {}
 $$('[data-i]').forEach((i) => (i.outerHTML = icon(i.dataset.i)));
+// The key starts open on wide screens and folded on phones, where space is tight.
+$('#key').open = !mobile();
 
 const map = L.map('map', {
   zoomControl: false,
@@ -44,19 +46,23 @@ const map = L.map('map', {
   attributionControl: true,
 }).setView([40.4439, -79.9515], 15);
 map.attributionControl.setPrefix(false);
-const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-  maxZoom: 19,
-  referrerPolicy: 'strict-origin-when-cross-origin',
-}).addTo(map);
-let tileCount = 0,
-  failed = 0;
-tiles.on('tileload', () => tileCount++);
-tiles.on('tileerror', () => {
-  if (++failed === 4 && !tileCount) toast('Map tiles unavailable. Event details are still in the list.');
-});
+// A quiet basemap: land, water, parks, main roads and their names. Small streets,
+// shops, transit and place labels are dropped so the colored pins carry the page.
+const KEEP = /^(background|park|water|landuse_residential|landcover_wood|building|highway_major_(casing|inner|subtle)|highway_motorway_(casing|inner|subtle)|highway-name-major)$/;
+const ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+fetch('https://tiles.openfreemap.org/styles/positron')
+  .then((r) => (r.ok ? r.json() : Promise.reject()))
+  .then((style) => {
+    style.layers = style.layers.filter((layer) => KEEP.test(layer.id));
+    L.maplibreGL({ style, attribution: ATTRIBUTION, interactive: false }).addTo(map);
+  })
+  .catch(() => toast('Map tiles unavailable. Event details are still in the list.'));
 const pins = L.layerGroup().addTo(map);
 const lngLat = (e) => [e.lat, e.lng];
+// One color per answer to “is there food?”. A grouped pin takes the best offer inside it.
+const tones = ['free', 'provided', 'other'];
+const foodTone = (e) => (e.food === 'Free food' ? 'free' : e.food ? 'provided' : 'other');
 function toast(text) {
   clearTimeout(toastTimer);
   $('#toast').hidden = false;
@@ -67,8 +73,11 @@ function fit() {
   const points = results.map(lngLat);
   if (!points.length) return map.setView([40.4439, -79.9515], 15, { animate: false });
   const slim = map.getSize().y < 370;
+  // Keep pins clear of the open map key in the bottom-left corner.
+  const key = $('#key');
+  const side = key.open && key.offsetParent ? key.offsetWidth + 30 : 40;
   map.fitBounds(points, {
-    paddingTopLeft: [40, slim ? 69 : 100],
+    paddingTopLeft: [side, slim ? 69 : 100],
     paddingBottomRight: [65, slim ? 23 : 66],
     maxZoom: 17,
     animate: false,
@@ -131,7 +140,7 @@ function when(e, detailed = false) {
 }
 const typeIcon = (e) => (e.food ? 'utensils' : labels[e.category]);
 function thumb(e) {
-  return `<span class="thumb ${e.food ? 'meal' : ''}">${icon(typeIcon(e))}${e.image ? `<img alt="" referrerpolicy="no-referrer" loading="lazy" src="${esc(e.image.replaceAll('\\,', ','))}">` : ''}</span>`;
+  return `<span class="thumb ${e.food ? 'meal ' + foodTone(e) : ''}">${icon(typeIcon(e))}${e.image ? `<img alt="" referrerpolicy="no-referrer" loading="lazy" src="${esc(e.image.replaceAll('\\,', ','))}">` : ''}</span>`;
 }
 document.addEventListener(
   'error',
@@ -141,7 +150,7 @@ document.addEventListener(
   true,
 );
 function tags(e) {
-  return `<span class="tags"><span class="tag ${e.food ? 'meal' : e.category}">${e.food ? icon('utensils') : ''}${e.food || e.category}</span><span class="tag">${e.campus}</span></span>`;
+  return `<span class="tags"><span class="tag ${e.food ? 'meal ' + foodTone(e) : e.category}">${e.food ? icon('utensils') : ''}${e.food || e.category}</span><span class="tag">${e.campus}</span></span>`;
 }
 const place = (e) => `<span class="place">${icon('map-pin')}<span>${esc(e.venue)}</span></span>`;
 function card(e) {
@@ -159,7 +168,7 @@ function drawPins() {
   }
   for (const { rows } of groups) {
     const e = rows.find((item) => item.id === chosen) || rows[0];
-    const meal = rows.find((item) => item.food);
+    const tone = tones.find((t) => rows.some((row) => foodTone(row) === t));
     const mixed = rows.some((row) => row.lat !== e.lat || row.lng !== e.lng);
     const desc =
       e.venue +
@@ -168,12 +177,12 @@ function drawPins() {
       title: desc,
       alt: desc,
       riseOnHover: true,
-      zIndexOffset: meal ? 300 : 0,
+      zIndexOffset: tone === 'other' ? 0 : 300,
       icon: L.divIcon({
         className: chosen === e.id ? 'selected' : 'marker',
-        iconSize: [39, 39],
-        iconAnchor: [19, 45],
-        html: `<div class="pin ${meal ? 'meal' : ''}">${icon(typeIcon(meal || e))}${rows.length > 1 ? `<b>${rows.length}</b>` : ''}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        html: `<div class="pin ${tone}">${rows.length > 1 ? rows.length : ''}</div>`,
       }),
     }).addTo(pins);
     marker.getElement().setAttribute('aria-label', desc);
@@ -226,7 +235,7 @@ function openEvent(e, group = null) {
     maxWidth: 310,
     autoPanPaddingTopLeft: [14, mobile() ? 10 : 79],
     autoPanPaddingBottomRight: mobile() ? [14, 65] : [78, 20],
-    offset: [0, compact ? Math.floor(height / 2) - 20 : -43],
+    offset: [0, compact ? Math.floor(height / 2) - 20 : -14],
   })
     .setLatLng(lngLat(e))
     .setContent(popupHTML(e, group))
@@ -446,7 +455,7 @@ $('#filters').onclick = () => {
 $('#status').onclick = () => {
   panel(
     'Public calendars',
-    `<p>Times are local to Pittsburgh. We check for changes every 10 minutes while the map is open. Only public locations around Oakland are mapped. Repeated all-day events appear once in the list. Choose a date to see a specific session. A numbered pin groups events in the same area.</p>${(data?.sources || []).map((s) => `<div class="line"><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}${icon('external-link')}</a><small>${s.loading ? 'Checking…' : s.error ? (s.updated ? 'Cached' : 'Unavailable') : at(s.updated)}</small></div>`).join('')}<p>Events can require registration, payment or campus access. The organizer’s listing has the latest details.</p>`,
+    `<p>Times are local to Pittsburgh. Calendars are rechecked ${data?.static ? 'about every 30 minutes' : 'every 10 minutes while the map is open'}. Only public locations around Oakland are mapped. Repeated all-day events appear once in the list. Choose a date to see a specific session. A numbered pin groups events in the same area.</p>${(data?.sources || []).map((s) => `<div class="line"><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}${icon('external-link')}</a><small>${s.loading ? 'Checking…' : s.error ? (s.updated ? 'Cached' : 'Unavailable') : at(s.updated)}</small></div>`).join('')}<p>Events can require registration, payment or campus access. The organizer’s listing has the latest details.</p>`,
   );
 };
 async function update(manual = false) {
@@ -456,13 +465,26 @@ async function update(manual = false) {
   $('#reload').classList.add('loading');
   let next = 60000;
   try {
-    const response = await fetch('api/calendar' + (manual ? '?refresh=true' : ''), {
+    const response = await fetch('calendar.json' + (manual ? '?refresh=true' : ''), {
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) throw new Error('Calendar failed');
     const old = data;
     data = await response.json();
+    if (data.static) {
+      // The hosted snapshot is rebuilt on a schedule, so the browser keeps the clock:
+      // drop what has ended since the build and recompute “today” in Pittsburgh time.
+      const now = new Date();
+      data.now = now.toISOString();
+      data.today = format({ year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(now)
+        .filter((p) => p.type !== 'literal')
+        .sort((a, b) => 'ymd'.indexOf(a.type[0]) - 'ymd'.indexOf(b.type[0]))
+        .map((p) => p.value)
+        .join('-');
+      data.events = data.events.filter((e) => Date.parse(e.end || e.start) > now);
+    }
     const loading = data.sources.some((s) => s.loading);
     const failed = data.sources.some((s) => s.error);
     const dates = data.sources
@@ -474,7 +496,13 @@ async function update(manual = false) {
     $('#status').classList.toggle('warn', failed);
     $('#reload').classList.toggle('loading', loading);
     if (manual && !loading)
-      toast(failed ? 'Some calendars are unavailable.' : 'Calendars checked within the last minute.');
+      toast(
+        failed
+          ? 'Some calendars are unavailable.'
+          : data.static
+            ? 'Showing the latest snapshot. Calendars are rechecked about every 30 minutes.'
+            : 'Calendars checked within the last minute.',
+      );
     if (loading) next = 1800;
     if (
       !old ||

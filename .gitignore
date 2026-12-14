@@ -71,3 +71,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local tooling and build output
+.claude/
+_site/
+.env.*
+!.env.example

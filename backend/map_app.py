@@ -112,6 +112,7 @@ async def lifespan(app):
 app = FastAPI(title="EduEat Pittsburgh", lifespan=lifespan)
 
 
+@app.get("/calendar.json")
 @app.get("/api/calendar")
 def calendar(response: Response, refresh: bool = False):
     response.headers["Cache-Control"] = "no-store"

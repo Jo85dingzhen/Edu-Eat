@@ -1,5 +1,7 @@
 # EduEat · Pittsburgh campus map
 
+**Live site: <https://jo85dingzhen.github.io/Edu-Eat/>**
+
 Explore Pitt, CMU and nearby events on a live map. Filter by date or food availability, save an event and open the original listing. On macOS, launch **Open-EduEat.command**. See [map setup and sources](MAP.md) for other platforms and data coverage.
 
 ## Original CampusFeeds mobile prototype
