@@ -43,8 +43,10 @@ class CalendarCache:
                 dict(item, source=name) for item in self.sources[name][1](today) if item
             ]
         except Exception as error:
-            # Avoid logging URLs or field values that could contain contact data.
-            log.error("Failed to update %s (%s)", name, type(error).__name__)
+            # Avoid logging URLs or field values that could contain contact data. The HTTP
+            # status alone shows whether a host refused, failed or moved the calendar.
+            code = getattr(error, "code", None)
+            log.error("Failed to update %s (%s%s)", name, type(error).__name__, f" {code}" if isinstance(code, int) else "")
             with self.lock:
                 transient = isinstance(error, (URLError, TimeoutError)) and getattr(error, "code", 500) in TRANSIENT_HTTP
                 restricted = isinstance(error, RestrictedCalendar) or getattr(error, "code", None) in {401, 403, 410}

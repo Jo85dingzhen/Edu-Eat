@@ -9,7 +9,9 @@ from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
 
-PARKS = "https://www.nycgovparks.org/xml/events_300_rss.xml"
+# NYC Parks' own open-data copy of its events calendar: the same listings as the site's RSS
+# file, for the next 14 days, updated daily on NYC Open Data for programs to read.
+PARKS = "https://data.cityofnewyork.us/resource/w3wp-dpdi.json?$limit=5000&$order=starttime"
 # (area, public library, BiblioEvents site, audience filters published by the library)
 # Keep general adult, young adult and college student programs in the campus view.
 LIBRARIES = (
@@ -40,25 +42,26 @@ def items(raw):
 
 
 def nyc_parks(fetch):
-    for row in items(fetch(PARKS)):
-        coords = (row.findtext("{*}coordinates") or "").split(",")
+    rows = json.loads(fetch(PARKS))
+    if not isinstance(rows, list):
+        raise ValueError("Unexpected NYC Parks data")
+    for row in rows:
+        coords = (row.get("coordinates") or "").split(",")
         if len(coords) != 2:
             continue
         try:
-            start, end = (
-                datetime.strptime(f"{row.findtext('{*}' + k + 'date')} {row.findtext('{*}' + k + 'time')}",
-                                  "%Y-%m-%d %I:%M %p")
-                for k in ("start", "end")
-            )
-        except ValueError:
+            start, end = (datetime.fromisoformat(row[k]) for k in ("starttime", "endtime"))
+        except (KeyError, TypeError, ValueError):
             continue
-        description = row.findtext("description") or ""
+        description = row.get("description") or ""
         if re.search(r"(?:event|program) has been cancel+ed", description, re.I):
             continue
-        link = (row.findtext("link") or "").replace("http://www.nycgovparks.org/", "https://www.nycgovparks.org/")
+        link = row.get("link")
+        link = (link.get("url") if isinstance(link, dict) else link) or ""
         yield dict(
-            title=row.findtext("title"), place=row.findtext("{*}location") or row.findtext("{*}parknames"),
-            coords=coords, start=start, end=end, link=link, summary=description,
+            title=row.get("title"), place=row.get("location") or row.get("parknames"), coords=coords,
+            start=start, end=end, link=link.replace("http://www.nycgovparks.org/", "https://www.nycgovparks.org/"),
+            summary=description,
         )
 
 

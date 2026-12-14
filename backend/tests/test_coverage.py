@@ -190,22 +190,28 @@ class CalendarTest(unittest.TestCase):
 
 class PublishersTest(unittest.TestCase):
     def test_nyc_parks(self):
-        xml = b"""<rss xmlns:p="urn:parks"><channel><item>
-        <title>Yoga</title><link>http://www.nycgovparks.org/events/yoga</link>
-        <p:startdate>2027-01-05</p:startdate><p:enddate>2027-01-05</p:enddate>
-        <p:starttime>11:00 am</p:starttime><p:endtime>12:00 pm</p:endtime>
-        <p:location>Bryant Park</p:location><p:coordinates>40.753, -73.983</p:coordinates>
-        </item></channel></rss>"""
-        def rows(raw):
-            return [e for entry in civic.nyc_parks(lambda _: raw)
+        row = {"title": "Yoga", "guid": "1", "link": {"url": "http://www.nycgovparks.org/events/yoga"},
+               "description": "Bring a mat.", "parknames": "Bryant Park", "location": "Upper Terrace",
+               "starttime": "2027-01-05T11:00:00.000", "endtime": "2027-01-05T12:00:00.000",
+               "contact_phone": "2125550100", "coordinates": "40.753, -73.983"}
+
+        def rows(*items):
+            raw = json.dumps(list(items)).encode()
+            return [e for entry in civic.nyc_parks(lambda url: self.assertIn("data.cityofnewyork.us", url) or raw)
                     if (e := campus.event("City", region="new-york", **entry))]
-        result, = rows(xml)
+
+        result, = rows(row)
         self.assertEqual(result["start"], "2027-01-05T11:00:00-05:00")
         self.assertEqual(result["end"], "2027-01-05T12:00:00-05:00")
         self.assertEqual(result["url"], "https://www.nycgovparks.org/events/yoga")
-        for raw in [xml.replace(b"Yoga", b"Cancelled: Yoga"), xml.replace(b"11:00 am", b"unknown"),
-                    xml.replace(b"40.753", b"38.1"), xml.replace(b"40.753", b"40.7, 38.1")]:
-            self.assertFalse(rows(raw))
+        self.assertEqual(result["venue"], "Upper Terrace")
+        self.assertNotIn("555-0100", json.dumps(result))
+        for bad in [{"title": "CANCELLED: Yoga"}, {"description": "Please note: this event has been cancelled."},
+                    {"starttime": "unknown"}, {"coordinates": None}, {"coordinates": "38.1, -73.9"},
+                    {"coordinates": "40.7, 38.1"}]:
+            self.assertFalse(rows({**row, **bad}), bad)
+        with self.assertRaises(ValueError):
+            list(civic.nyc_parks(lambda _: b'{"error": true}'))
 
     def test_community_library(self):
         xml = b"""<rss xmlns:b="urn:library"><channel><item>
