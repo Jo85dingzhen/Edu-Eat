@@ -1,6 +1,6 @@
 # EduEat · Campus events map
 
-The map shows public, in-person campus events in 13 US cities over a rolling 14-day window. On a phone, tap **Map** or **List** for a larger view. Select a marker to see the event, switch between nearby sessions, open the organizer’s page or get walking directions.
+The map shows free food and public, in-person campus events in 98 college towns and cities, covering all 50 states and DC, over a rolling 14-day window. Free food comes first, but club meetings, talks and campus life events are listed too. On a phone, tap **Map** or **List** for a larger view. Select a marker to see the event, switch between nearby sessions, open the organizer’s page or get walking directions.
 
 ## Getting started
 
@@ -14,29 +14,15 @@ The city button in the header reopens the picker. The choice is remembered, and 
 
 ## Cities
 
-| City | Schools (calendar system) |
-| --- | --- |
-| Pittsburgh, PA | Pitt (Localist), CMU (LiveWhale), Pitt Experience, TartanConnect, Carnegie Museum of Natural History |
-| New York, NY | NYU (LiveWhale) |
-| Boston, MA | MIT, Northeastern (Localist) |
-| San Francisco Bay Area, CA | Stanford (Localist), Berkeley (LiveWhale) |
-| Chicago, IL | UChicago (LiveWhale) |
-| Los Angeles, CA | USC (Localist) |
-| Washington, DC | George Washington University (Localist) |
-| Austin, TX | UT Austin (Localist) |
-| Houston, TX | Rice (LiveWhale) |
-| Providence, RI | Brown (LiveWhale) |
-| Ithaca, NY | Cornell (Localist) |
-| Boulder, CO | CU Boulder (Localist) |
-| Miami, FL | FIU (Localist) |
+`FEEDS` in `backend/regions.py` lists every city, school and calendar: 98 cities in all 50 states and DC. Most schools publish an official calendar, and many also have student-organization listings on Campus Labs Engage, where clubs post meetings with free food. Public city calendars (libraries, museums, parks and Luma) are added in the larger cities.
 
-To add a city, add it to `REGIONS` in `backend/campus.py` with a center, radius and school list. Then add its calendars to the list at the end of the file. Any Localist site (`/api/2/events`) or LiveWhale site (`/live/ical/events`) works without new code. Only events whose listing has coordinates inside the radius are mapped. Pittsburgh also matches known building names.
+To add a school, add a `(city, IPEDS id, label, provider, host)` row to `FEEDS`. These providers work without new code: `localist` (`/api/2/events`), `livewhale` (`/live/ical/events`), `engage` (`*.campuslabs.com`), `clubs` (Engage on the school's own domain), `tribe` (WordPress Events Calendar), `trumba:<calendar>` and `25live:<calendar>`. Schools with their own systems have adapters in `backend/universities.py`. Only events whose listing has coordinates inside the radius are mapped. When a calendar names buildings without coordinates, the event is matched against that school's own building list: `backend/venues.json` (with `VENUES` in `backend/universities.py` and `backend/nyc.py`). Each `venues.json` entry is `"name": [lat, lng, source]`, and the source must be published by the school: its campus map data, its calendar's places, or its own event listings. Coordinates are never geocoded. Names are matched as whole words, and the longest match wins, so `hanes art center` beats `hanes`. Add a longer guard name when a short name could mean two places. A venue that is just the school or city name is never pinned.
 
 ## Filters
 
 The chip row combines a food filter with one topic. Tap a chip again to turn it off.
 
-- **Free food** and **Any food** read the listing text, as described below.
+- **Free food** and **Any food** read the listing text, as described below. Student-organization listings on Engage also count the organizer's own Free Food tag.
 - **Networking**, **Career**, **Talks**, **Social**, **Arts** and **Wellness** come from keywords in the title. Networking and career also read a few strong phrases in the description, such as “networking” or “recruiters”. An event can have several topics.
 
 ## Live site
@@ -69,14 +55,16 @@ The local server fetches a city’s calendars when that city is first opened. Th
 ## How the results work
 
 - **Now** shows sessions with a reported interval covering the current time. All-day listings follow the calendar date and can have separate venue hours. Events without an end time drop off at the advertised start.
-- **Free food** looks for explicit offers like “free pizza” or “complimentary refreshments.” **Food provided** includes those offers and statements like “lunch will be provided.” Paid offers and negative wording are filtered conservatively. Registration, audience restrictions and availability can vary. Verify the organizer’s listing.
+- **Free food** looks for explicit offers like “free pizza” or “complimentary refreshments,” or the organizer's Free Food tag on Engage. **Food provided** includes those offers and statements like “lunch will be provided.” Paid offers and negative wording are filtered conservatively. Registration, audience restrictions and availability can vary. Verify the organizer’s listing.
+- **What's on offer.** When a listing names the food (pizza, tacos, boba, cookies and so on), the event shows that food's icon on the pin, the list and the event card. Dietary options the listing mentions (vegetarian, vegan, gluten-free, dairy-free, nut-free, halal, kosher) appear beside it. The allergy line names what a dish usually contains, such as wheat and milk in pizza. It is a reminder, not the organizer's ingredient list.
+- **Clubs.** Engage listings show the student organization that hosts them, so a free lunch can lead to a club worth joining. Week-long drives and semester-long applications are left out.
 - Food offers sort first, followed by other events in chronological order. Repeated all-day entries are grouped in the default list. Pick a date to see a specific session. Nearby pins combine at smaller zoom levels. Each popup uses the selected entry’s own location.
 - Saved event IDs stay in this browser. Location is requested only when pressing the location button. The app loads map tiles from OpenStreetMap and images from calendar publishers. Walking directions open Google Maps.
 - This is a regional feed. Private locations, unrecognized buildings, virtual-only events and out-of-area coordinates are skipped. No login or private feed is used.
 
 ## Data and updates
 
-The server reads [Pitt Calendar](https://calendar.pitt.edu/), [CMU Events](https://events.cmu.edu/), [Pitt Experience](https://experience.pitt.edu/), [TartanConnect](https://tartanconnect.cmu.edu/) and [Carnegie Museum of Natural History](https://carnegiemnh.org/events/). Each adapter in `backend/campus.py` normalizes one public feed. New sources can be added to `SOURCES` along with local building aliases and a geographic boundary.
+The server reads only public calendars that need no sign-in, such as [Pitt Calendar](https://calendar.pitt.edu/), [CMU Events](https://events.cmu.edu/) and the other schools in `FEEDS`. Sign-in pages, private listings and member-only links are skipped. Each adapter in `backend/campus.py` or `backend/universities.py` normalizes one kind of public feed. The **Public calendars** panel in the app lists every source for the selected city.
 
 Locally, the browser checks the calendar API on load and once a minute while visible. The server fetches sources independently every ten minutes on demand. Refresh allows a recheck after one minute. Failed sources retain up to 24 hours of in-memory results, with a warning. Click the update time for individual feed status. The app removes expired events even during a feed outage.
 

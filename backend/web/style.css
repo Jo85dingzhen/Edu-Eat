@@ -12,13 +12,13 @@
 }
 :root {
   --ink: #182e29;
-  --muted: #687671;
+  --muted: #586d65;
   --green: #125c49;
   --orange: #f3622e;
   --free: #e8541c;
   --provided: #f2a516;
   --other: #2f6f5e;
-  --line: #e5eae7;
+  --line: #e1e8e4;
   --shade: 0 2px 5px #15302313, 0 5px 21px #15302312;
 }
 * {
@@ -26,7 +26,7 @@
 }
 body {
   font:
-    14px Inter,
+    14px Manrope,
     Arial,
     sans-serif;
   color: var(--ink);
@@ -72,7 +72,7 @@ button {
   background: none;
   cursor: pointer;
   padding: 0;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: 10px;
 }
 button:hover {
@@ -94,7 +94,7 @@ a:focus-visible {
   flex: none;
 }
 header {
-  height: 76px;
+  height: 72px;
   flex: none;
   border-bottom: 1px solid var(--line);
   padding: 0 29px;
@@ -142,6 +142,12 @@ header {
 .city .ico {
   color: var(--green);
 }
+#searchBox {
+  position: relative;
+  width: min(40vw, 545px);
+  margin: 0 auto;
+  min-width: 0;
+}
 #search {
   background: #f6f8f7;
   border: 1px solid #e6ebe8;
@@ -149,8 +155,7 @@ header {
   height: 44px;
   padding: 0 12px 0 15px;
   color: var(--muted);
-  margin: 0 auto;
-  width: min(40vw, 545px);
+  width: 100%;
   gap: 10px;
 }
 #search:focus-within {
@@ -172,7 +177,7 @@ kbd {
   border: 1px solid #dce3df;
   border-radius: 5px;
   padding: 2px 6px;
-  font: 12px Inter;
+  font: 12px Manrope;
 }
 #saved {
   padding: 11px 13px;
@@ -192,7 +197,7 @@ kbd {
 }
 main {
   display: grid;
-  grid-template-columns: clamp(386px, 32vw, 460px) 1fr;
+  grid-template-columns: clamp(386px, 32vw, 460px) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -200,12 +205,13 @@ aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   background: #fff;
   box-shadow: 2px 0 14px #142f2310;
   z-index: 2;
 }
 .head {
-  padding: 22px 23px 17px;
+  padding: 22px 22px 17px;
   border-bottom: 1px solid var(--line);
 }
 .line,
@@ -269,22 +275,34 @@ h2 {
   box-shadow: 0 1px 4px #142f2324;
 }
 #food {
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 -23px;
-  padding: 0 23px 2px;
-  mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 26px), transparent);
-}
-#food::-webkit-scrollbar {
-  display: none;
+  display: flex;
+  gap: 7px;
 }
 #food button {
-  border: 1px solid #dfe5e0;
-  border-radius: 20px;
+  border: 1px solid #dce4df;
   letter-spacing: -0.15px;
-  flex: none;
-  padding: 0 12px;
+  padding: 0 9px;
   gap: 5px;
+  min-width: 0;
+  border-radius: 19px;
+  height: 36px;
+}
+#food button[data-food] {
+  flex: 1 0 auto;
+}
+#food #topics {
+  flex: 1 1 auto;
+  margin-left: auto;
+}
+#topics span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#food #topics .ico:last-child {
+  width: 13px;
+}
+#topics:not(.active) .ico {
+  color: var(--green);
 }
 #food button:not(.active):hover {
   background: #f3f7f5;
@@ -298,16 +316,15 @@ h2 {
 #food button[data-food]:not(.active) .ico {
   color: #de5521;
 }
-#food button[data-interest]:not(.active) .ico {
-  color: var(--green);
-}
 #food .ico,
 #dates .ico {
   width: 15px;
   height: 15px;
 }
 #campus {
-  max-width: calc(100% - 44px);
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -325,7 +342,7 @@ h2 {
 .meta {
   font-size: 12px;
   flex: none;
-  margin: 17px 23px 1px;
+  margin: 14px 22px 1px;
 }
 #status {
   font-size: 11px;
@@ -415,8 +432,8 @@ h2 {
 }
 .when,
 .stamp {
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 750;
   color: var(--green);
   line-height: 1.4;
   padding-right: 22px;
@@ -434,14 +451,14 @@ h2 {
   font:
     800 15.5px/1.32 Manrope,
     sans-serif;
-  letter-spacing: -0.35px;
-  padding-right: 13px;
+  letter-spacing: -0.25px;
+  padding-right: 15px;
 }
 .place {
   max-width: 100%;
   font-size: 12px;
   color: var(--muted);
-  font-weight: 450;
+  font-weight: 550;
   gap: 4px;
   line-height: 1.45;
 }
@@ -470,7 +487,7 @@ h2 {
   color: var(--green);
 }
 .tag {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 17px;
   font-weight: 650;
   white-space: nowrap;
@@ -487,6 +504,60 @@ h2 {
 .tag.meal.provided {
   color: #7a5200;
   background: #fff5d6;
+}
+/* What is on offer, dietary notes and the allergy reminder inside an event. */
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.dish {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #f5d2bd;
+  color: #8f3c15;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.dish .ico {
+  width: 14px;
+  height: 14px;
+}
+.dish.diet {
+  border-color: #cfe3da;
+  color: var(--other);
+}
+.pop small.allergy {
+  margin: 7px 0 0;
+  color: #8a5a3c;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.pin .ico {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.3;
+}
+.pop .host {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 550;
+  line-height: 1.45;
+}
+.pop .host b {
+  color: var(--ink);
+  font-weight: 650;
 }
 .tag.Arts {
   background: #f5edff;
@@ -520,6 +591,8 @@ h2 {
   display: flex;
   gap: 5px;
   align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 #canvas {
   position: relative;
@@ -534,7 +607,7 @@ h2 {
   font-family: Inter, sans-serif;
   background: #e5eee6;
 }
-#campus,
+#schoolBar,
 #tools,
 .legend,
 #toast {
@@ -542,7 +615,7 @@ h2 {
   display: flex;
   z-index: 1;
 }
-#campus,
+#schoolBar,
 .legend,
 #toast,
 #tools > *,
@@ -551,11 +624,94 @@ h2 {
   background: #fff;
   border-radius: 14px;
 }
-#campus {
-  left: 22px;
-  top: 21px;
+#schoolBar {
+  left: 21px;
+  top: 20px;
   padding: 5px;
+  max-width: calc(100% - 42px);
+}
+#campus {
   gap: 2px;
+  transform: translateZ(0);
+}
+#campus::-webkit-scrollbar {
+  display: none;
+}
+#moreCampuses {
+  flex: none;
+  color: var(--green);
+  border-left: 1px solid var(--line);
+  margin-left: 3px;
+  padding: 0 10px;
+  border-radius: 0 9px 9px 0;
+}
+#campus .active[data-place]:not([data-place="all"]) .school-dot {
+  box-shadow: 0 0 0 1.5px white;
+}
+.school-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+#changeSchool {
+  max-width: 100%;
+}
+#changeSchool span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#campus button:not(#changeSchool) {
+  white-space: nowrap;
+}
+.campus-area, .campus-point {
+  transition: fill-opacity 150ms ease;
+}
+.campus-area:hover {
+  fill-opacity: 0.30;
+}
+.school-marker {
+  display: grid;
+  place-items: center;
+  pointer-events: none !important;
+}
+.school-label {
+  box-shadow: 0 1px 6px #273d3740;
+  font: 800 12px/1 Manrope, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  width: max-content;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1.5px solid white;
+  color: white;
+  background: var(--school);
+  letter-spacing: .1px;
+  pointer-events: auto;
+}
+.school-label b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.school-label .ico {
+  width: 16px;
+  height: 16px;
+}
+.campus-key {
+  grid-row: span 2;
+  height: 15px;
+  width: 18px;
+  background: #d6dff2;
+  border-radius: 4px;
+  border: 2px solid #2552b8;
+  transform: rotate(-12deg);
 }
 #campus button {
   font-size: 13px;
@@ -800,14 +956,16 @@ h2 {
 }
 dialog {
   border: none;
-  border-radius: 20px;
-  box-shadow: var(--shade);
+  border-radius: 22px;
+  box-shadow: 0 15px 70px #102f2938;
   padding: 22px;
-  width: min(400px, 94vw);
+  width: min(430px, 94vw);
+  max-height: 90dvh;
   color: var(--ink);
 }
 dialog::backdrop {
-  background: #102f294c;
+  background: #0c292667;
+  backdrop-filter: blur(3px);
 }
 #contents {
   line-height: 1.6;
@@ -939,17 +1097,20 @@ dialog::backdrop {
   width: 15px;
 }
 #cityList {
-  margin-top: 16px;
-  max-height: min(38vh, 330px);
+  margin-top: 6px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   border-top: 1px solid var(--line);
 }
 .pick {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   text-align: left;
-  padding: 10px 4px;
+  gap: 3px 10px;
+  line-height: 1.4;
+  padding: 12px 6px;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   justify-items: start;
@@ -963,19 +1124,35 @@ dialog::backdrop {
   font-weight: 500;
   font-size: 12px;
 }
-.pick span {
+.pick > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   grid-row: 1 / 3;
   grid-column: 2;
   align-self: center;
   font-size: 12px;
-  color: var(--green);
-  background: #edf5f1;
-  border-radius: 20px;
-  padding: 2px 9px;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
 }
-.pick span::after {
-  content: ' events';
-  font-weight: 500;
+.pick .has-calendar, .pick[aria-pressed="true"] {
+  color: var(--green);
+}
+.pick .ico {
+  width: 15px;
+  height: 15px;
+}
+.pick b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.pick[aria-pressed="true"], .pick.current {
+  background: #edf6f1;
 }
 .credit {
   display: block;
@@ -1003,7 +1180,8 @@ dialog::backdrop {
     gap: 12px;
     padding: 0 18px;
   }
-  #campus {
+  #schoolBar {
+    max-width: calc(100% - 24px);
     left: 12px;
     top: 12px;
   }
@@ -1026,6 +1204,7 @@ dialog::backdrop {
     margin-right: 5px;
   }
   .city {
+    min-width: 0;
     display: flex;
     flex: 1;
     padding-left: 12px;
@@ -1035,9 +1214,11 @@ dialog::backdrop {
   .city .ico {
     width: 13px;
   }
-  #search {
+  #searchBox {
     order: 3;
     width: 100%;
+  }
+  #search {
     height: 38px;
     font-size: 13px;
     margin-top: 2px;
@@ -1061,7 +1242,8 @@ dialog::backdrop {
     height: 44%;
     flex: none;
   }
-  #campus {
+  #schoolBar {
+    max-width: calc(100% - 104px);
     top: 10px;
     left: 10px;
     padding: 4px;
@@ -1102,7 +1284,7 @@ dialog::backdrop {
     margin: 8px 0;
   }
   #food button {
-    height: 32px;
+    height: 34px;
   }
   .meta {
     margin: 9px 16px 0;
@@ -1119,7 +1301,7 @@ dialog::backdrop {
   #toggle {
     display: flex;
     position: fixed;
-    bottom: 14px;
+    bottom: max(14px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     background: var(--ink);
@@ -1142,7 +1324,7 @@ dialog::backdrop {
     height: 54px;
     background: white;
   }
-  body.list #campus {
+  body.list #schoolBar {
     box-shadow: none;
     top: 7px;
     left: 12px;
@@ -1154,7 +1336,7 @@ dialog::backdrop {
     left: 10px;
     font-size: 11px;
   }
-  body.full:has(.leaflet-popup) #campus,
+  body.full:has(.leaflet-popup) #schoolBar,
   body.full:has(.leaflet-popup) #tools {
     display: none;
   }
@@ -1176,7 +1358,7 @@ dialog::backdrop {
     max-width: 90px;
   }
   #food {
-    gap: 3px;
+    gap: 4px;
   }
   .row button {
     font-size: 11px;
@@ -1216,9 +1398,15 @@ dialog::backdrop {
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 11.5px;
-  max-height: 74px;
+  margin: 12px 0;
 }
-#map .pop p:not(.offer) {
+#map .pop .offer p {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  max-height: 54px;
+}
+#map .pop p:not(.offer p) {
   max-height: 102px;
 }
 .pop {
@@ -1242,7 +1430,8 @@ dialog::backdrop {
     top: 116px;
   }
   #campus button {
-    padding: 8px 11px;
+    padding: 8px 10px;
+    gap: 6px;
   }
   .leaflet-control-attribution {
     max-width: none;
@@ -1250,7 +1439,7 @@ dialog::backdrop {
 }
 @media (max-width: 364px) {
   #campus button {
-    padding: 8px 7px;
+    padding: 8px 6px;
   }
 }
 
@@ -1267,5 +1456,583 @@ dialog::backdrop {
   #dates {
     font-size: 11px;
     gap: 1px;
+  }
+}
+
+/* Campus search and source details */
+.head-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#tz, .list-heading {
+  color: #597168;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+#tz {
+  font-variant-numeric: tabular-nums;
+}
+#quickPick {
+  position: absolute;
+  top: calc(100% + 9px);
+  background: white;
+  padding: 14px 13px 9px;
+  width: 100%;
+  max-height: min(60dvh, 470px);
+  overflow-y: auto;
+  box-shadow: 0 12px 28px #142c2333;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+}
+#quickPick .list-heading {
+  padding: 2px 6px 9px;
+}
+.see-all, .nearby-events {
+  color: var(--green);
+  margin: 6px auto 0;
+  padding: 10px;
+  width: 100%;
+  font-weight: 750;
+}
+#topics[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.options {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+}
+.options button {
+  justify-content: flex-start;
+  padding: 12px;
+  gap: 10px;
+  font-size: 15px;
+}
+.options button[aria-pressed="true"] {
+  color: var(--green);
+  background: #e6f3eb;
+}
+.options button .ico + .ico {
+  margin-left: auto;
+}
+dialog .line > h2:focus, dialog .line > h2:focus-visible {
+  outline: none;
+}
+#close {
+  flex: none;
+}
+#contents .field:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.source-panel {
+  width: min(500px, 94vw);
+}
+.sources {
+  margin-top: 14px;
+}
+.sources small {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+.sources .warning {
+  color: #974514;
+}
+.sources .ico, .guide-links .ico {
+  width: 14px;
+  height: 14px;
+}
+
+/* Illustrated campus picker */
+.picker {
+  padding: 0;
+  width: min(788px, 94vw);
+  border-radius: 24px;
+}
+.picker > .line {
+  position: absolute;
+  right: 17px;
+  top: 15px;
+  z-index: 2;
+}
+.picker #panelTitle {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+.picker #close {
+  border-radius: 50%;
+  background: #eef3f0;
+  color: #25483c;
+}
+.picker #close:hover {
+  background: #dfe9e3;
+}
+.picker #contents {
+  display: grid;
+  grid-template-columns: 43% 57%;
+  height: clamp(465px, 72dvh, 570px);
+}
+.picker-intro {
+  display: flex;
+  flex-direction: column;
+  background: #f3f7ee;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.intro-art {
+  background: #d9eee3 url(campus-scene.svg) center bottom / cover no-repeat;
+  width: 100%;
+  aspect-ratio: 2/1;
+  flex: 0 1 auto;
+  min-height: 120px;
+}
+.intro-body {
+  padding: 20px 26px 24px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.intro-body h3 {
+  font: 800 29px/1.18 Manrope, sans-serif;
+  letter-spacing: -1.3px;
+}
+#contents .intro-body .lead {
+  margin: 8px 0 5px;
+  line-height: 1.5;
+}
+#contents #useLocation {
+  flex: none;
+  font-size: 14px;
+  height: 45px;
+  gap: 8px;
+  border-radius: 12px;
+}
+#useLocation:disabled {
+  opacity: .65;
+}
+.goal {
+  margin: 20px 0;
+}
+.goal b {
+  font-size: 13px;
+  font-weight: 800;
+}
+.goal .row {
+  gap: 7px;
+}
+.goal button {
+  border-color: #ccd9cf;
+  background: #fff;
+}
+.goal button.active {
+  background: var(--green);
+}
+.goal button:hover:not(.active) {
+  background: #e4eee5;
+}
+.intro-body .credit {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.picker-results {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 22px 25px 19px;
+}
+#contents #where label {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.3px;
+}
+#contents #where .field {
+  margin: 14px 0 0;
+  border-radius: 12px;
+}
+#contents #where input {
+  font-size: 14px;
+  font-weight: 550;
+}
+.picker-results .list-heading {
+  margin: 18px 0 4px;
+}
+#cityList {
+  scrollbar-width: thin;
+  scrollbar-color: #d7e1db transparent;
+  overscroll-behavior: contain;
+}
+.no-place {
+  margin: 12px 0;
+  color: var(--muted);
+}
+#cityList .pick {
+  padding: 12px 4px;
+}
+#cityList .pick b {
+  font-size: 14.5px;
+}
+
+/* A school without a calendar still gets a useful, navigable map. */
+.guide #dates, .guide #food, .guide .head-tools, .guide .meta, .guide #saved {
+  display: none;
+}
+.guide-body {
+  padding: 19px 0 28px;
+}
+.guide-title {
+  color: var(--green);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.guide-title .ico {
+  align-self: flex-start;
+  width: 24px;
+  height: 24px;
+}
+.guide-body h3 {
+  font: 800 17px/1.4 Manrope;
+  letter-spacing: -.3px;
+}
+.guide-body .guide-title h3 {
+  font-size: 19px;
+}
+.guide-body p {
+  margin: 6px 0 18px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.guide-links {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 22px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 750;
+}
+.guide-body a:hover:not(.cta) {
+  text-decoration: underline;
+}
+.guide-body > h3 {
+  margin: 26px 0 8px;
+}
+.guide #searchBox {
+  margin-right: 0;
+}
+
+@media (max-width: 760px) {
+  #eventSearch, #contents #where input {
+    font-size: 16px;
+  }
+  #eventSearch::placeholder {
+    font-size: 13px;
+  }
+  .picker {
+    width: min(94vw, 460px);
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 21px;
+  }
+  .picker #contents {
+    display: flex;
+    flex-direction: column;
+    height: min(90dvh, 780px);
+    min-height: 480px;
+  }
+  .picker-intro {
+    flex: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .intro-art {
+    position: absolute;
+    inset: 0 0 auto auto;
+    min-height: 0;
+    height: 118px;
+    width: 149px;
+    background-position: center bottom;
+    mask-image: linear-gradient(90deg, transparent 0%, black 45%), linear-gradient(0deg, transparent, black 20%);
+    mask-composite: intersect;
+  }
+  .intro-body {
+    padding: 21px 18px 16px;
+    position: relative;
+  }
+  .intro-body h3 {
+    font-size: 23px;
+    letter-spacing: -.8px;
+  }
+  #contents .intro-body .lead {
+    font-size: 13px;
+    width: calc(100% - 100px);
+    margin: 6px 0;
+  }
+  .picker > .line {
+    top: 10px;
+    right: 10px;
+  }
+  .picker #close {
+    background: #fff;
+  }
+  #contents #useLocation {
+    height: 42px;
+  }
+  .goal {
+    margin: 13px 0 0;
+  }
+  .goal b, .goal .ico {
+    display: none;
+  }
+  .goal .row {
+    gap: 4px;
+    margin-top: 0;
+  }
+  .goal button {
+    flex: auto;
+    padding: 0 6px;
+    height: 32px;
+    font-size: 11px;
+  }
+  .intro-body .credit {
+    display: none;
+  }
+  .picker-results {
+    flex: 1;
+    padding: 15px 18px;
+    min-height: 225px;
+  }
+  #contents #where label {
+    font-size: 14px;
+  }
+  #contents #where .field {
+    margin-top: 6px;
+  }
+  #contents .field input {
+    padding: 8px 0;
+  }
+  .picker-results .list-heading {
+    margin-top: 12px;
+    font-size: 10px;
+  }
+  .picker-results .credit {
+    margin-top: 8px;
+    font-size: 10px;
+  }
+  #cityList .pick {
+    padding: 11px 3px;
+  }
+  #cityList .pick b {
+    font-size: 13px;
+  }
+  .pick small, .pick > span {
+    font-size: 11px;
+  }
+  .school-label {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+  .school-label .ico {
+    width: 14px;
+    height: 14px;
+  }
+  body.full #schoolBar {
+    max-width: calc(100% - 20px);
+  }
+  #canvas:has(.leaflet-popup) .legend {
+    display: none;
+  }
+  #food button {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  #food #topics .ico:last-child {
+    display: none;
+  }
+  #schoolBar #moreCampuses {
+    width: 30px;
+  }
+  #quickPick {
+    padding: 10px;
+  }
+  #quickPick .pick {
+    padding: 9px 3px;
+  }
+  #map .leaflet-control-attribution {
+    max-width: 100vw;
+    white-space: normal;
+  }
+  .guide-body {
+    padding-top: 13px;
+  }
+}
+@media (max-width: 370px) {
+  header {
+    gap: 5px 9px;
+    padding-inline: 10px;
+  }
+  .city {
+    padding-left: 7px;
+  }
+  #food button {
+    padding: 0 7px;
+  }
+  #campus button {
+    gap: 4px;
+  }
+  .school-dot {
+    width: 7px;
+    height: 7px;
+  }
+  .intro-body {
+    padding-inline: 14px;
+  }
+  .intro-body h3 {
+    font-size: 21px;
+  }
+  .goal button {
+    padding-inline: 4px;
+    font-size: 10.5px;
+  }
+  .intro-art {
+    width: 110px;
+  }
+  #saved .ico {
+    display: none;
+  }
+}
+@media (max-height: 650px) and (max-width: 760px) {
+  .picker #contents {
+    min-height: 415px;
+  }
+  .picker-results .credit, #contents .lead, .intro-art {
+    display: none;
+  }
+  .intro-body {
+    padding: 15px;
+  }
+  .goal {
+    margin-top: 9px;
+  }
+}
+
+.tag.civic {
+  background: #e2f4f3;
+  color: #12645e;
+}
+#campus [data-place="City"] .ico {
+  width: 15px;
+  height: 15px;
+}
+#campus button:not(#changeSchool) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+#campus button[data-place="all"],
+#campus button[data-place="City"] {
+  flex-shrink: 0;
+}
+#campus button span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 420px) {
+  #campus [data-place="City"] .ico {
+    display: none;
+  }
+}
+.nearby-summary {
+  margin: 10px 0 4px;
+  padding: 11px 12px;
+  width: 100%;
+  text-align: left;
+  background: #ecf5f0;
+  color: var(--green);
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.nearby-summary .ico {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+}
+.nearby-summary .ico:last-child {
+  margin-left: auto;
+}
+#campus #changeSchool {
+  min-width: 0;
+  flex-shrink: 1;
+}
+#campus #changeSchool .ico {
+  flex: none;
+}
+
+/* A campus selection stays in effect while users explore nearby city events. */
+#includeCity {
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 8px 20px 2px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  background: #edf5ef;
+  text-align: left;
+}
+#includeCity .ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.switch {
+  margin-left: auto;
+  flex: none;
+  width: 29px;
+  padding: 3px;
+  background: #71877f;
+  border-radius: 12px;
+}
+.switch::before {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  background: white;
+}
+#includeCity[aria-pressed="true"] .switch {
+  background: var(--green);
+}
+#includeCity[aria-pressed="true"] .switch::before {
+  margin-left: auto;
+}
+#contents .sources h3 {
+  font-size: 13px;
+  margin: 18px 0 0;
+}
+#contents .sources .line a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#contents .sources small {
+  flex: 0 0 auto;
+  max-width: 45%;
+}
+@media (max-width: 760px) {
+  #includeCity {
+    margin: 5px 14px 0;
+    padding: 8px 10px;
   }
 }

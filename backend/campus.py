@@ -5,39 +5,37 @@ import json
 import math
 import re
 import ssl
+import threading
+from time import sleep
 from datetime import datetime, time, timedelta, timezone
 from html import unescape
 from urllib.error import URLError
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.parse import parse_qsl, urlparse
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
 import certifi
 from icalendar import Calendar
 
+if __package__:
+    from . import civic, community, nyc, universities
+    from .regions import DIRECTORY, FEEDS, REGIONS, zone
+else:
+    import civic
+    import community
+    import nyc
+    import universities
+    from regions import DIRECTORY, FEEDS, REGIONS, zone
+
 ET = ZoneInfo("America/New_York")
 DAYS = 14
+CITY_KM = 8
+# Several schools share the same provider. Bound parallelism across hostnames.
+LOCALIST_SLOTS = threading.BoundedSemaphore(3)
+TRANSIENT_HTTP = {408, 500, 502, 503, 504}
 TLS = ssl.create_default_context()
 # Some local Python builds lack intermediate certificates that university servers rely on.
 TLS.load_verify_locations(certifi.where())
-
-# Each region is a metro area: its map center and how far from it (km) an event may be.
-REGIONS = {
-    "pittsburgh": {"name": "Pittsburgh", "state": "PA", "center": (40.4439, -79.9515), "radius": 3.5, "schools": ["Pitt", "CMU", "Carnegie Museum"]},
-    "new-york": {"name": "New York", "state": "NY", "center": (40.7295, -73.9965), "radius": 12, "schools": ["NYU"]},
-    "boston": {"name": "Boston", "state": "MA", "center": (42.3500, -71.0800), "radius": 10, "schools": ["MIT", "Northeastern"]},
-    "bay-area": {"name": "San Francisco Bay Area", "state": "CA", "center": (37.6300, -122.2100), "radius": 60, "schools": ["Stanford", "Berkeley"]},
-    "chicago": {"name": "Chicago", "state": "IL", "center": (41.7886, -87.5987), "radius": 15, "schools": ["UChicago"]},
-    "los-angeles": {"name": "Los Angeles", "state": "CA", "center": (34.0224, -118.2851), "radius": 20, "schools": ["USC"]},
-    "washington-dc": {"name": "Washington", "state": "DC", "center": (38.8997, -77.0486), "radius": 12, "schools": ["George Washington University"]},
-    "austin": {"name": "Austin", "state": "TX", "center": (30.2849, -97.7341), "radius": 15, "schools": ["UT Austin"]},
-    "houston": {"name": "Houston", "state": "TX", "center": (29.7174, -95.4018), "radius": 15, "schools": ["Rice"]},
-    "providence": {"name": "Providence", "state": "RI", "center": (41.8268, -71.4025), "radius": 10, "schools": ["Brown"]},
-    "ithaca": {"name": "Ithaca", "state": "NY", "center": (42.4534, -76.4735), "radius": 10, "schools": ["Cornell"]},
-    "boulder": {"name": "Boulder", "state": "CO", "center": (40.0076, -105.2659), "radius": 12, "schools": ["CU Boulder"]},
-    "miami": {"name": "Miami", "state": "FL", "center": (25.7562, -80.3755), "radius": 25, "schools": ["FIU"]},
-}
-
 
 def km(a, b):
     """Great-circle distance in kilometers."""
@@ -63,45 +61,132 @@ VENUES = {
     "posner hall": (40.441040, -79.942295),
     "mellon institute": (40.446168, -79.951077),
     "roberts engineering hall": (40.442444, -79.947096),
+    "the andy warhol museum": (40.4483755, -80.0024907),
     "carnegie museum of natural history": (40.443283, -79.950223),
 }
 
 
+class RestrictedCalendar(ValueError):
+    """An authentication wall must never be followed or cached."""
+
+
+PRIVATE_HOSTS = {"tartanconnect.cmu.edu", "experience.pitt.edu", "my.princeton.edu"}
+AUTH_PATH = re.compile(r"(?:^|[/_.-])(?:sign[-_]?in|log[-_]?in|sso|saml2?|shibboleth|oauth2?|weblogin|web_login|cas)(?:$|[/_.-])", re.I)
+PRIVATE_TEXT = re.compile(
+    r"\b(?:private (?:event|meeting|session|gathering)|(?:invitation|invite|members?|internal)[ -]only|"
+    r"by invitation|closed to the public|(?:access|attendance) (?:is )?restricted to|"
+    r"must (?:be (?:a |an )?(?:current )?(?:\w+ )?(?:student|member)|log in|sign in)|"
+    r"(?:log[ -]?in|sign[ -]?in) (?:with|using|to (?:see|view|access|download|register)|is required|required)|"
+    r"(?:campus|university|andrew|net) ?(?:id|account) (?:is )?required|"
+    r"(?:faculty|students?|staff) only)\b", re.I,
+)
+
+
+def restricted_link(parsed):
+    host = (parsed.hostname or "").lower().rstrip(".")
+    return (host in PRIVATE_HOSTS or AUTH_PATH.search(host) or AUTH_PATH.search(parsed.path)
+            or any(AUTH_PATH.search(key) for key, _ in parse_qsl(parsed.query)))
+
+
+class PublicRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if restricted_link(urlparse(newurl)):
+            raise RestrictedCalendar("Private calendar redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# No cookie jar, browser profile, login handler or organization credentials.
+urlopen = build_opener(PublicRedirect(), HTTPSHandler(context=TLS)).open
+
+
 def get(url):
+    if restricted_link(urlparse(url)):
+        raise RestrictedCalendar("Restricted calendar")
     request = Request(
-        url, headers={"User-Agent": "EduEat/1.0 (Pittsburgh campus calendar)"}
+        url, headers={"User-Agent": "EduEat/1.1 (campus calendars; https://github.com/Jo85dingzhen/Edu-Eat)"}
     )
     for attempt in range(2):
         try:
-            with urlopen(request, timeout=16, context=TLS) as response:
+            with urlopen(request, timeout=16) as response:
                 data = response.read(9_000_001)
             break
         except (URLError, TimeoutError) as error:
-            if attempt or getattr(error, "code", 500) < 500:
+            if attempt or getattr(error, "code", 500) not in TRANSIENT_HTTP:
                 raise
+            sleep(1)
     if len(data) > 9_000_000:
         raise ValueError("calendar too large")
+    if data.lstrip().startswith(b"<") and re.search(
+        rb"""<(?:input\b[^>]+type=["']password["']|title\b[^>]*>\s*(?:sign in|log ?in|authentication required)\b)""",
+        data[:160000], re.I,
+    ):
+        raise RestrictedCalendar("Sign-in page")
     return data
 
 
+# Public descriptions sometimes include a separate online meeting password,
+# email address or phone number. Keep them on the organizer's page.
+CONTACT = re.compile(
+    r"[\w.+-]+@[\w.-]+\.\w+|"
+    r"(?<!\d)(?:\+?1[-. ]?)?\(?\d{3}\)?[-. ]?\d{3}[-. ]\d{4}(?!\d)|"
+    r"\b(?:passcode|password|meeting\s*(?:id|number)|webinar\s*id|dial.in code)\b.*",
+    re.I,
+)
+
+
 def text(value):
-    clean = re.sub(r"<[^>]*>|\(https?://[^\s)]*\)|https?://\S+", " ", str(value or ""))
-    return " ".join(unescape(clean).split())
+    plain = unescape(str(value or ""))
+    plain = re.sub(r"<[^>]*>|\(https?://[^\s)]*\)|(?:https?://|(?:[\w.-]+\.)?zoom\.us/)\S+", " ", plain, flags=re.I)
+    return " ".join(CONTACT.sub(" ", plain).split()).strip(" ,;|")
 
 
 def url(value):
     value = str(value or "").strip().replace("\\,", ",")
-    parsed = urlparse(value)
-    return value if parsed.scheme in ("http", "https") and parsed.hostname else ""
+    try:
+        parsed = urlparse(value)
+        if not parsed.hostname or parsed.scheme not in ("http", "https") or parsed.username is not None:
+            return ""
+        if restricted_link(parsed) or "\\" in value or any(ord(char) < 32 for char in value):
+            return ""
+        if any(re.search("token|signature|secret|password|passcode|^pwd$|api.?key|access.?key|^auth$", key, re.I)
+               for key, _ in parse_qsl(parsed.query)):
+            return ""
+        if re.search(r"(^|\.)(zoom\.us|meet\.google\.com|teams\.microsoft\.com)$", parsed.hostname):
+            return ""
+    except ValueError:
+        return ""
+    return value.replace("http://engineering.nyu.edu/", "https://engineering.nyu.edu/")
 
 
-def locate(place, coords, region="pittsburgh"):
+def words(value):
+    return " ".join(re.sub(r"[^\w]+", " ", value.casefold()).split())
+
+
+def vague(place, region, campus):
+    """A pin for "University of Louisville" or "campus" is the whole campus, not a venue."""
+    school = DIRECTORY.get(REGIONS.get(region, {}).get("campuses", {}).get(campus), {})
+    names = {"campus", "main campus", "on campus", words(campus), words(school.get("city", "")),
+             words(school.get("name", "")), words(school.get("name", "").split("-")[0]),
+             *(words(a) for a in school.get("aliases", "").split("|"))}
+    return words(place) in names - {""}
+
+
+def locate(place, coords, region="pittsburgh", campus=""):
     if re.search(
-        r"sign in to download|location.*private|\b(?:UPJ|Johnstown|Bradford|Greensburg|Titusville)\b",
+        r"(?:log[ -]?in|sign[ -]?in|register|rsvp) to (?:download|access|see|view|reveal|receive)|"
+        r"(?:location|address|venue).*(?:private|hidden|approval|shared (?:later|once)|(?:after|upon) (?:registration|rsvp))|"
+        r"\b(?:private (?:location|address|residence)|approved guests|undisclosed location)\b|"
+        r"^(?:virtual|online|zoom|webinar|TBD|TBA|TBC|to be announced|to be determined|undisclosed|unknown|N/A)\b",
         place,
         re.IGNORECASE,
     ):
         return None
+    if region == "pittsburgh" and re.search(r"\b(?:UPJ|Johnstown|Bradford|Greensburg|Titusville)\b", place, re.I):
+        return None
+    if campus != "City" and vague(place, region, campus):
+        return None
+    if (not coords or not all(coords)) and region == "new-york":
+        coords = nyc.locate(campus, place)
     if (not coords or not all(coords)) and region == "pittsburgh":
         coords = next(
             (
@@ -111,10 +196,19 @@ def locate(place, coords, region="pittsburgh"):
             ),
             None,
         )
+    if not coords or not all(coords):
+        coords = universities.venue(campus, place)
     if coords and all(coords):
-        lat, lng = map(float, coords)
+        try:
+            lat, lng = map(float, coords)
+        except (ValueError, TypeError):
+            return None
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            return None
         area = REGIONS[region]
-        if region == "pittsburgh":
+        if campus == "City":
+            inside = any(km((lat, lng), DIRECTORY[uid]["center"]) <= CITY_KM for uid in area["campuses"].values())
+        elif region == "pittsburgh":
             inside = 40.428 < lat < 40.462 and -79.975 < lng < -79.920
         else:
             inside = km((lat, lng), area["center"]) <= area["radius"]
@@ -123,16 +217,22 @@ def locate(place, coords, region="pittsburgh"):
     return None
 
 
-FOOD = r"(?:food|meals?|pizza|lunch|dinner|breakfast|bagels?|snacks?|cookies?|coffee|donuts?|doughnuts?|refreshments|sandwiches|ice cream|brunch|drinks|tacos|tea|pastries|hot chocolate|beverages)\b"
+FOOD = (r"(?:food|groceries|meals?|pizzas?|lunch|dinner|breakfast|bagels?|snacks?|cookies?|coffee|donuts?|doughnuts?"
+        r"|refreshments|sandwiches|ice cream|brunch|drinks|tacos|tea|pastries|hot chocolate|beverages|boba|bubble tea"
+        r"|burgers?|wings|bbq|barbecue|cupcakes?|cakes?|desserts?|treats|popcorn|candy|fruit|smoothies|sushi|dumplings"
+        r"|ramen|noodles|soup|chili|pancakes|waffles|hot dogs|nachos|burritos|muffins|brownies|cider|cocoa|s'?mores"
+        r"|chocolates?)\b")
+# "Gluten-free" and similar describe the menu, not the price.
+DIETARY_FREE = re.compile(r"\b(?:gluten|dairy|nut|peanut|tree nut|sugar|allergen|lactose|egg|soy|meat|alcohol)[ -]free\b")
 
 
 def food_label(description):
     """Admission and food are different. Keep ambiguous offers out of Free food."""
-    s = description.lower().replace("–", "-").replace("’", "\x27")
+    s = DIETARY_FREE.sub(" ", description.lower().replace("–", "-").replace("’", "\x27"))
     if re.search(
         r"\b(?:no|without|not|isn't|aren't)\s+(?:(?:free|complimentary)\s+)?"
         + FOOD
-        + r"|\b(?:not free|for (?:purchase|sale)|free food (?:is )?not|not providing|not provide|no food|not included|purchase required|bring your own|while paying|with (?:paid |museum )?admission|buy one|free of|gluten[ -]free|dairy[ -]free)\b"
+        + r"|\b(?:not free|for (?:purchase|sale)|free food (?:is )?not|not providing|not provide|no food|not included|purchase required|bring your own|while paying|with (?:paid |museum )?admission|buy one|free of)\b"
         r"|\b" + FOOD + r".{0,20}\b(?:not|won't|isn't|aren't)\b|\$[1-9]",
         s,
     ):
@@ -158,6 +258,58 @@ def food_label(description):
     ):
         return "Food provided"
     return ""
+
+
+# What is on offer, in the order the map shows it. Keys are stable; the browser has the labels and icons.
+FOOD_ITEMS = (
+    ("pizza", r"pizzas?"),
+    ("burgers", r"(?:ham|cheese|veggie )?burgers?|sliders"),
+    ("tacos", r"tacos?|burritos?|quesadillas?|nachos|empanadas?"),
+    ("sandwiches", r"sandwich(?:es)?|subs|hoagies?|wraps|paninis?"),
+    ("bbq", r"bbq|barbecue|cookout|hot dogs?|brats?"),
+    ("chicken", r"chicken|wings|tenders"),
+    ("sushi", r"sushi|poke"),
+    ("noodles", r"ramen|pho|noodles?|dumplings?|bao|soup|chili|curry|samosas?"),
+    ("salad", r"salads?"),
+    ("breakfast", r"breakfast|brunch|pancakes?|waffles?"),
+    ("bagels", r"bagels?"),
+    ("donuts", r"donuts?|doughnuts?"),
+    ("pastries", r"pastr(?:y|ies)|croissants?|muffins?|scones?"),
+    ("cookies", r"cookies?|brownies?"),
+    ("desserts", r"cakes?|cupcakes?|desserts?|sweets|treats|pies?|s'?mores"),
+    ("ice cream", r"ice[- ]cream|gelato|froyo|frozen yogurt|sundaes?"),
+    ("candy", r"cand(?:y|ies)|(?<!hot )chocolates?"),
+    ("popcorn", r"popcorn"),
+    ("fruit", r"fruits?|smoothies?"),
+    ("snacks", r"snacks?|chips"),
+    ("boba", r"boba|bubble tea|milk tea"),
+    ("coffee", r"coffee|espresso|lattes?|tea|hot chocolate|cocoa|cider"),
+    ("drinks", r"drinks|beverages|sodas?|lemonade|juice|refreshments"),
+    ("meal", r"lunch|dinner|meals?|food|catered|catering|buffet|potluck|feast"),
+)
+DIETS = (
+    ("Vegetarian", r"vegetarian|veggie options?"),
+    ("Vegan", r"vegan"),
+    ("Gluten-free", r"gluten[- ]free|\bgf\b options?"),
+    ("Dairy-free", r"dairy[- ]free|lactose[- ]free"),
+    ("Nut-free", r"(?:peanut|nut)[- ]free"),
+    ("Halal", r"halal"),
+    ("Kosher", r"kosher"),
+)
+
+
+def menu(title, summary, free_food=False):
+    """Name the foods only where the listing offers food, never from unrelated sentences."""
+    offers = [title] + [part for part in re.split(r"(?<=[.!?])\s+", summary) if food_label(part)]
+    if free_food and len(offers) == 1:
+        offers.append(summary)
+    text = " ".join(offers).lower()
+    foods = [key for key, pattern in FOOD_ITEMS if re.search(r"\b(?:" + pattern + r")\b", text)]
+    if len(foods) > 1 and "meal" in foods:
+        foods.remove("meal")
+    everything = (title + " " + summary).lower()
+    diets = [label for label, pattern in DIETS if re.search(r"\b(?:" + pattern + r")\b", everything)]
+    return foods[:4], diets
 
 
 # What people come looking for. An event can carry several of these. Titles use the
@@ -216,10 +368,11 @@ def kind(title):
     return "Campus"
 
 
-def local(value):
+def local(value, region="pittsburgh"):
+    tz = zone(region)
     if not isinstance(value, datetime):
-        return datetime.combine(value, time.min, ET)
-    return value.astimezone(ET) if value.tzinfo else value.replace(tzinfo=ET)
+        return datetime.combine(value, time.min, tz)
+    return value.astimezone(tz) if value.tzinfo else value.replace(tzinfo=tz)
 
 
 def event(
@@ -234,22 +387,41 @@ def event(
     image="",
     all_day=False,
     region="pittsburgh",
+    free_food=False,
+    host="",
 ):
+    """free_food: the organizer tagged the listing with a Free Food perk.
+    host: a registered student organization's public name (Engage only), so people can find the club."""
     title, place, link = text(title), text(place), url(link)
-    point = locate(place, coords, region)
+    if re.search(r"\b(?:cancelled|canceled|postponed|sold out)\b", title, re.I):
+        return
+    point = locate(place, coords, region, campus)
     if not (title and place and point and start and link):
         return
-    start = local(start)
+    start = local(start, region)
     if all_day:
-        start = local(start.date())
-    stop = local(end) if end else None
+        start = local(start.date(), region)
+    stop = local(end, region) if end else None
     if all_day and (not stop or stop <= start):
         stop = start + timedelta(days=1)
     if not all_day and stop and stop <= start:
         stop = None
     summary = text(str(summary).split("---\nEvent Details:")[0])
-    key = f"{title.lower()}-{start.isoformat()}-{point[0]:.4f}-{point[1]:.4f}"
-    food = food_label(title + ". " + summary)
+    if re.match(r"^(?:\W*)(?:(?:this )?(?:event|program|session) (?:has been |is ))?(?:cancel+ed|postponed|sold out)\b",
+                summary, re.I):
+        return
+    if PRIVATE_TEXT.search(title + " " + summary):
+        return
+    if campus == "City":
+        # Keep contact details out of copied descriptions. Link to the original signup page.
+        summary = re.split(r"\b(?:for (?:more )?(?:info(?:rmation)?|details|questions)|contact|please email)\b", summary, maxsplit=1, flags=re.I)[0]
+    # Keep saved IDs for existing timed events after switching to regional clocks.
+    stamp = start.astimezone(ET) if not all_day else local(start.date())
+    key = f"{title.lower()}-{stamp.isoformat()}-{point[0]:.4f}-{point[1]:.4f}"
+    category = kind(title)
+    if campus == "City" and category == "Campus":
+        category = "City"
+    food = "Free food" if free_food else food_label(title + ". " + summary)
     note = ""
     if food:
         for sentence in re.split(r"(?<=[.!?])\s+", summary):
@@ -260,6 +432,9 @@ def event(
                     else sentence.split(",")[0][:110] + "…"
                 )
                 break
+        if free_food and not note:
+            note = "The organizer lists free food as a perk."
+    foods, diets = menu(title, summary, free_food) if food else ([], [])
     return {
         "id": hashlib.sha256(key.encode()).hexdigest()[:16],
         "campus": campus,
@@ -272,10 +447,13 @@ def event(
         "allDay": bool(all_day),
         "url": link,
         "image": url(image),
-        "category": kind(title),
+        "category": category,
         "tags": interests(title, summary),
         "food": food,
         "foodNote": note,
+        "foods": foods,
+        "diets": diets,
+        "host": text(host)[:80],
         "summary": summary[:600],
     }
 
@@ -284,7 +462,8 @@ def localist(base, campus, region):
     """Any Localist calendar: the public JSON API, 14 days ahead, in-person only."""
     for page in range(1, 9):
         path = f"{base}/api/2/events?days={DAYS}&pp=100"
-        payload = json.loads(get(path + (f"&page={page}" if page > 1 else "")))
+        with LOCALIST_SLOTS:
+            payload = json.loads(get(path + (f"&page={page}" if page > 1 else "")))
         for entry in payload["events"]:
             e = entry["event"]
             if (
@@ -334,17 +513,31 @@ def complete(data):
     return data[: end + len(b"END:VEVENT")] + b"\r\nEND:VCALENDAR\r\n"
 
 
+def categories(e):
+    values = e.get("categories") or []
+    return " | ".join(v.to_ical().decode() for v in (values if isinstance(values, list) else [values]))
+
+
+# Facilities calendars post building work (fire alarm tests, elevator outages) as events.
+NOTICES = re.compile(r"\bdisruptions and outages\b", re.I)
+
+
 def calendar_events(source, campus, today, region="pittsburgh"):
     for e in Calendar.from_ical(complete(get(source))).walk("VEVENT"):
-        if str(e.get("status", "")).upper() == "CANCELLED" or not e.get("DTSTART"):
+        if (str(e.get("status", "")).upper() in {"CANCELED", "CANCELLED"}
+                or str(e.get("class", "PUBLIC")).upper() != "PUBLIC"
+                or not e.get("DTSTART") or NOTICES.search(categories(e))):
             continue
         start = e.decoded("DTSTART")
-        if local(start).date() >= today + timedelta(days=DAYS):
+        if local(start, region).date() >= today + timedelta(days=DAYS):
             continue
         end = e.decoded("DTEND") if e.get("DTEND") else None
-        if local(end or start).date() < today:
+        if local(end or start, region).date() < today:
             continue
-        coords = e.decoded("GEO") if e.get("GEO") else None
+        try:
+            coords = e.decoded("GEO") if e.get("GEO") else None
+        except (ValueError, TypeError):
+            continue
         image = e.get("X-LIVEWHALE-IMAGE") or e.get("ATTACH")
         if isinstance(image, list):
             image = image[0]
@@ -389,7 +582,7 @@ def museum():
         ):
             continue
         yield event(
-            "Nearby",
+            "City",
             e["title"],
             "Carnegie Museum of Natural History",
             None,
@@ -402,14 +595,6 @@ def museum():
         )
 
 
-def livewhale(base, campus, region):
-    return lambda today: calendar_events(f"{base}/live/ical/events", campus, today, region)
-
-
-def localist_source(base, campus, region):
-    return lambda today: localist(base, campus, region)
-
-
 # name: (home page, loader(today), region)
 SOURCES = {
     "Pitt Calendar": ("https://calendar.pitt.edu/", lambda today: pitt(), "pittsburgh"),
@@ -420,43 +605,266 @@ SOURCES = {
         ),
         "pittsburgh",
     ),
-    "TartanConnect": (
-        "https://tartanconnect.cmu.edu/",
-        lambda today: calendar_events(
-            "https://tartanconnect.cmu.edu/ical/tepper/ical_tepper.ics", "CMU", today
-        ),
-        "pittsburgh",
-    ),
-    "Pitt Experience": (
-        "https://experience.pitt.edu/",
-        lambda today: calendar_events(
-            "https://experience.pitt.edu/ical/pitt/ical_pitt.ics", "Pitt", today
-        ),
-        "pittsburgh",
-    ),
+}
+
+def tribe(base, campus, today, region):
+    """Public WordPress Events Calendar listings, including campus-specific building names."""
+    last = today + timedelta(days=DAYS - 1)
+    for page in range(1, 6):
+        query = f"per_page=50&start_date={today}&end_date={last}%2023:59:59&page={page}"
+        payload = json.loads(get(f"{base}/wp-json/tribe/events/v1/events?{query}"))
+        for row in payload["events"]:
+            if (row.get("status") != "publish" or row.get("virtual")
+                    or row.get("event_status") in {"canceled", "cancelled", "postponed"}):
+                continue
+            venue = row.get("venue")
+            if not isinstance(venue, dict):
+                continue
+            location = venue.get("venue") or venue.get("address")
+            if not location or not row.get("utc_start_date"):
+                continue
+            point = (venue.get("geo_lat"), venue.get("geo_lng"))
+            if not all(point) and region == "new-york":
+                point = nyc.locate(campus, text(venue.get("address")))
+            start = datetime.fromisoformat(row["utc_start_date"]).replace(tzinfo=timezone.utc)
+            end = row.get("utc_end_date")
+            end = datetime.fromisoformat(end).replace(tzinfo=timezone.utc) if end else None
+            if row.get("all_day") and end:
+                # Tribe reports an inclusive 23:59:59, unlike iCalendar's exclusive midnight.
+                end = local(end, region)
+                if end.time() != time.min:
+                    end = end.date() + timedelta(days=1)
+            image = row.get("image") or {}
+            yield event(
+                campus, row["title"], location, point, start, end, row.get("url"),
+                row.get("description"), image.get("url") if isinstance(image, dict) else "",
+                row.get("all_day"), region,
+            )
+        if page >= int(payload.get("total_pages") or 1):
+            break
+
+
+def trumba(slug, campus, region, branches=None, host="www.trumba.com"):
+    """Trumba and its successor, 25Live Publisher (same JSON). Coordinates come only from the
+    organizer's public location link; otherwise locate() tries the school's published buildings."""
+    for row in json.loads(get(f"https://{host}/calendars/{slug}.json")):
+        if row.get("canceled") or row.get("reservationFull") or row.get("locationType") == "Online":
+            continue
+        location = row.get("location") or ""
+        point = re.search(r"[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)", location)
+        coords = point.groups() if point else None
+        if branches:
+            branch = re.search(r'https://www\.spl\.org(/hours-and-locations/[-a-z]+)', location)
+            coords = branches.get(branch[1]) if branch else None
+        if slug == "university-of-utah":
+            coords = universities.venue(campus, text(location))
+        if slug == "smithsonian-events":
+            coords = civic.SMITHSONIAN.get(location)
+            room = next((text(f["value"]) for f in row.get("customFields", []) if f["label"] == "Event Location"), "")
+            if room:
+                location += ", " + room
+        if not row.get("startDateTime"):
+            continue
+        yield event(
+            campus, row["title"], location, coords,
+            datetime.fromisoformat(row["startDateTime"]),
+            datetime.fromisoformat(row["endDateTime"]) if row.get("endDateTime") else None,
+            row.get("permaLinkUrl"), row.get("description"), (row.get("eventImage") or {}).get("url"),
+            row.get("allDay"), region,
+        )
+
+
+ENGAGE_IMAGES = "https://se-images.campuslabs.com/clink/images/"
+
+
+def engage(base, campus, today, region):
+    """Public Campus Labs Engage listings, the search behind each school's public events page.
+
+    Unlike the iCal export, it carries the organizer's Free Food perk.
+    """
+    tz = zone(region)
+    first, last = (datetime.combine(day, time.min, tz).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                   for day in (today, today + timedelta(days=DAYS)))
+    query = (f"endsAfter={first}&startsBefore={last}&orderByField=startsOn&orderByDirection=ascending"
+             "&status=Approved&take=100&query=")
+    for skip in range(0, 500, 100):
+        rows = json.loads(get(f"{base}/api/discovery/event/search?{query}&skip={skip}"))["value"]
+        for row in rows:
+            if (row.get("visibility") != "Public" or row.get("status") != "Approved"
+                    or not re.fullmatch(r"\d+", str(row.get("id"))) or not row.get("startsOn")):
+                continue
+            start = datetime.fromisoformat(row["startsOn"])
+            end = datetime.fromisoformat(row["endsOn"]) if row.get("endsOn") else None
+            # Week-long drives and semester-long applications are not something to drop in on.
+            if end and end - start > timedelta(days=3):
+                continue
+            image = row.get("imagePath") or ""
+            yield event(
+                campus, row.get("name"), row.get("location") or "", (row.get("latitude"), row.get("longitude")),
+                start, end, f"{base}/event/{row['id']}", row.get("description"),
+                ENGAGE_IMAGES + image + "?preset=med-w" if re.fullmatch(r"[\w-]+\.(?:png|jpe?g|gif|webp)", image, re.I) else "",
+                region=region, free_food="Free Food" in (row.get("benefitNames") or []),
+                host=row.get("organizationName") or "",
+            )
+        if len(rows) < 100:
+            break
+
+
+def engage_source(base, campus, region):
+    def load(today):
+        try:
+            return list(engage(base, campus, today, region))
+        except RestrictedCalendar:
+            raise
+        except (ValueError, KeyError, TypeError):
+            # The search format changed. The public iCal export has no perks but still works.
+            return list(calendar_events(base + "/events.ics", campus, today, region))
+
+    return base + "/events", load, region
+
+
+def columbia(today, medical):
+    for title, place, coords, start, end, link, all_day in nyc.columbia(get, today, DAYS, medical):
+        yield event("Columbia", title, place, coords, start, end, link, all_day=all_day, region="new-york")
+
+
+def public_feed(host, provider, campus, region):
+    base = "https://" + host
+    if provider == "localist":
+        return base + "/", lambda today: localist(base, campus, region), region
+    if provider == "livewhale":
+        return base + "/", lambda today: calendar_events(base + "/live/ical/events", campus, today, region), region
+    # Campus Labs Engage, on its own domain ("clubs") or under campuslabs.com/engage.
+    if provider == "clubs":
+        return engage_source(base, campus, region)
+    if provider == "engage":
+        return engage_source(base + "/engage", campus, region)
+    if provider == "tribe":
+        return base + "/events/", lambda today: tribe(base, campus, today, region), region
+    if provider == "law":
+        return nyc.LAW, lambda today: columbia(today, False), region
+    if provider in universities.CUSTOM_FEEDS:
+        home, adapter = universities.CUSTOM_FEEDS[provider]
+
+        def load(today):
+            for row in adapter(get, base, today, DAYS):
+                yield event(campus, region=region, **row)
+
+        return base + home, load, region
+    if provider == "dartmouth":
+        def dartmouth(today):
+            for feed in universities.dartmouth_feeds(get, base):
+                yield from calendar_events(feed, campus, today, region)
+        return base + "/events", dartmouth, region
+    if provider == "utah":
+        return base + "/", lambda today: trumba("university-of-utah", campus, region), region
+    if provider.startswith(("trumba:", "25live:")):
+        kind, slug = provider.split(":", 1)
+        publisher = "www.trumba.com" if kind == "trumba" else "25livepub.collegenet.com"
+        return base + "/", lambda today: trumba(slug, campus, region, host=publisher), region
+    raise ValueError(provider)
+
+
+SOURCE_CAMPUS = {
+    "Pitt Calendar": "Pitt", "CMU Events": "CMU",
+    "Columbia Irving Medical Center": "Columbia", "NYU Engage": "NYU",
+}
+for region_id, _, school, provider, host in FEEDS:
+    name = {
+        "law": "Columbia Law", "penn_museum": "Penn Museum", "ucla": "UCLA Community",
+        "princeton": "Princeton University Concerts",
+    }.get(provider, school + " Events")
+    # A school can have an official calendar and separate student-organization listings.
+    if provider in ("engage", "clubs") and any(f[2] == school and f[3] not in ("engage", "clubs") for f in FEEDS):
+        name = school + " Student Orgs"
+    if name in SOURCES:
+        raise ValueError(f"Duplicate calendar name: {name}")
+    SOURCES[name] = public_feed(host, provider, school, region_id)
+    SOURCE_CAMPUS[name] = school
+
+SOURCES["Columbia Irving Medical Center"] = (nyc.MED, lambda today: columbia(today, True), "new-york")
+SOURCES["NYU Engage"] = (
+    "https://engage.nyu.edu/events",
+    lambda today: calendar_events("https://engage.nyu.edu/events.ics", "NYU", today, "new-york"),
+    "new-york",
+)
+
+def library_source(metro, site, audiences):
+    def load(today):
+        for entry in civic.library(get, site, audiences, today, DAYS):
+            yield event("City", region=metro, **entry)
+
+    return f"https://{site}.bibliocommons.com/v2/events", load, metro
+
+
+CITY_SOURCES = {
     "Carnegie Museum of Natural History": (
         "https://carnegiemnh.org/events/",
         lambda today: museum(),
         "pittsburgh",
     ),
+    "Pittsburgh Parks Conservancy": (
+        "https://pittsburghparks.org/events/",
+        lambda today: tribe("https://pittsburghparks.org", "City", today, "pittsburgh"),
+        "pittsburgh",
+    ),
+    "The Andy Warhol Museum": (
+        "https://www.warhol.org/calendar/month/",
+        lambda today: tribe("https://www.warhol.org", "City", today, "pittsburgh"),
+        "pittsburgh",
+    ),
+    "Seattle Public Library": (
+        "https://www.spl.org/event-calendar",
+        lambda today: trumba("kalendaro", "City", "seattle", civic.seattle_branches(get)),
+        "seattle",
+    ),
+    "Smithsonian": (
+        "https://www.si.edu/events",
+        lambda today: trumba("smithsonian-events", "City", "washington-dc"),
+        "washington-dc",
+    ),
+    "Austin Public Library": (
+        "https://library.austintexas.gov/events",
+        lambda today: (event("City", region="austin", **item) for item in civic.austin(get)),
+        "austin",
+    ),
+    "San Francisco Public Library": (
+        "https://sfpl.org/events",
+        lambda today: (event("City", region="bay-area", **item) for item in civic.san_francisco(get)),
+        "bay-area",
+    ),
+    "Whitney Museum of American Art": (
+        "https://whitney.org/events",
+        lambda today: (event("City", region="new-york", **item) for item in civic.whitney(get, today, DAYS)),
+        "new-york",
+    ),
+    "The Broad": (
+        "https://www.thebroad.org/events",
+        lambda today: (event("City", region="los-angeles", **item) for item in civic.broad(get)),
+        "los-angeles",
+    ),
+    "NYC Parks": (
+        "https://www.nycgovparks.org/events",
+        lambda today: (event("City", region="new-york", **item) for item in civic.nyc_parks(get)),
+        "new-york",
+    ),
 }
+for metro, title, site, audiences in civic.LIBRARIES:
+    CITY_SOURCES[title] = library_source(metro, site, audiences)
 
-# Other cities: university calendars on Localist or LiveWhale with public feeds.
-for name, base, kind_, campus, region in (
-    ("NYU Events", "https://events.nyu.edu", "livewhale", "NYU", "new-york"),
-    ("MIT Events", "https://calendar.mit.edu", "localist", "MIT", "boston"),
-    ("Northeastern Events", "https://calendar.northeastern.edu", "localist", "Northeastern", "boston"),
-    ("Stanford Events", "https://events.stanford.edu", "localist", "Stanford", "bay-area"),
-    ("Berkeley Events", "https://events.berkeley.edu", "livewhale", "Berkeley", "bay-area"),
-    ("UChicago Events", "https://events.uchicago.edu", "livewhale", "UChicago", "chicago"),
-    ("USC Events", "https://calendar.usc.edu", "localist", "USC", "los-angeles"),
-    ("GW Events", "https://calendar.gwu.edu", "localist", "GW", "washington-dc"),
-    ("UT Austin Events", "https://calendar.utexas.edu", "localist", "UT Austin", "austin"),
-    ("Rice Events", "https://events.rice.edu", "livewhale", "Rice", "houston"),
-    ("Brown Events", "https://events.brown.edu", "livewhale", "Brown", "providence"),
-    ("Cornell Events", "https://events.cornell.edu", "localist", "Cornell", "ithaca"),
-    ("CU Boulder Events", "https://calendar.colorado.edu", "localist", "CU Boulder", "boulder"),
-    ("FIU Events", "https://calendar.fiu.edu", "localist", "FIU", "miami"),
-):
-    loader = (livewhale if kind_ == "livewhale" else localist_source)(base, campus, region)
-    SOURCES[name] = (base + "/", loader, region)
+
+def luma_source(metro, slug):
+    home = "https://luma.com/" + slug
+
+    def load(today):
+        for entry in community.luma(get, home):
+            yield event("City", region=metro, **entry)
+
+    return home, load, metro
+
+
+for metro, slug in community.LUMA.items():
+    CITY_SOURCES["Luma · " + REGIONS[metro]["name"]] = luma_source(metro, slug)
+CITY_SOURCES["Luma · Pittsburgh Tech"] = luma_source("pittsburgh", "PGHTech")
+SOURCES.update(CITY_SOURCES)
+SOURCE_CAMPUS.update(dict.fromkeys(CITY_SOURCES, "City"))

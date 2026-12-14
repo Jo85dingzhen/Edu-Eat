@@ -35,6 +35,38 @@ class CampusTest(unittest.TestCase):
             "Food provided",
         )
 
+    def test_named_foods_diets_and_dietary_free(self):
+        self.assertEqual(campus.food_label("Free pizza, gluten-free and vegan options."), "Free food")
+        self.assertEqual(campus.food_label("Free boba for members!"), "Free food")
+        self.assertEqual(campus.menu("Study break", "Free pizza and cookies. Vegan and halal options."),
+                         (["pizza", "cookies"], ["Vegan", "Halal"]))
+        # Foods are read only from sentences that offer food.
+        self.assertEqual(campus.menu("Club meeting", "Free coffee. We will discuss pizza history."),
+                         (["coffee"], []))
+        self.assertEqual(campus.menu("Social", "Enjoy hot chocolate and free chocolates!")[0], ["candy", "coffee"])
+        self.assertEqual(campus.menu("Talk", "Lunch will be provided.")[0], ["meal"])
+        self.assertEqual(campus.menu("Pizza night", "Free pizza and dinner.")[0], ["pizza"])
+        row = campus.event("CMU", "Social", "Wean Hall", None, datetime(2027, 1, 4, 12), None,
+                           "https://example.org", "Free tacos and drinks.")
+        self.assertEqual((row["foods"], row["diets"], row["host"]), (["tacos", "drinks"], [], ""))
+        plain = campus.event("CMU", "Lecture on pizza", "Wean Hall", None, datetime(2027, 1, 4, 12), None,
+                             "https://example.org")
+        self.assertEqual((plain["food"], plain["foods"]), ("", []))
+
+    def test_whole_campus_is_not_a_venue(self):
+        center = (40.4443, -79.9532)
+        for label in ("Pitt", "University of Pittsburgh", "Campus", "Pittsburgh"):
+            self.assertIsNone(campus.locate(label, center, "pittsburgh", "Pitt"), label)
+        self.assertEqual(campus.locate("Cathedral of Learning", center, "pittsburgh", "Pitt"), center)
+
+    def test_longest_venue_name_wins(self):
+        from backend import universities
+        rooms = {"hanes": (35.910788, -79.051307), "hanes art center": (35.912401, -79.054391)}
+        with patch.dict(universities.VENUES, {"Test U": rooms}):
+            self.assertEqual(universities.venue("Test U", "Hanes ART Center Rm 222"), rooms["hanes art center"])
+            self.assertEqual(universities.venue("Test U", "Hanes Hall 120"), rooms["hanes"])
+            self.assertIsNone(universities.venue("Test U", "Hanesbrands office"))
+
     def test_locations_and_urls(self):
         self.assertIsNone(
             campus.locate("Sign in to download the location", (40.44, -79.95))

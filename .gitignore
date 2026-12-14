@@ -25,8 +25,43 @@ env/
 ENV/
 .venv/
 
-# Environment variables (keep .env.example!)
+# Local configuration and credentials. Commit sanitized examples only.
 .env
+.env.*
+!.env.example
+.envrc
+.secrets/
+secrets/
+secrets.*
+!secrets.example.*
+credentials.json
+service-account*.json
+serviceAccountKey.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+**/android/key.properties
+**/ios/**/GoogleService-Info.plist
+*.mobileprovision
+*.env
+!.env.example
+client_secret*.json
+token.json
+.netrc
+.npmrc
+.pypirc
+.aws/
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.ppk
+cookies*.txt
+*.cookies
+*.tfstate
+*.tfstate.*
 
 # Flutter / Dart Frontend
 .dart_tool/
@@ -63,17 +98,46 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+*.icloud
 
 # Database
 *.db
 *.sqlite
 *.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+*.dump
 
 # Logs
 *.log
 
 # Local tooling and build output
 .claude/
+.codex/
+.cursor/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+node_modules/
+test-results/
+playwright-report/
+.playwright-mcp/
 _site/
-.env.*
-!.env.example
+
+# Local calendar exports, snapshots and raw school datasets
+*.ics
+*.ical
+*.har
+*.trace
+backend/web/data/
+backend/cache/
+backend/raw/
+HD20[0-9][0-9]*.zip
+IC20[0-9][0-9]*.zip
+[Hh][Dd]20[0-9][0-9]*.csv
+[Ii][Cc]20[0-9][0-9]*.csv

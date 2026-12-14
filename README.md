@@ -2,7 +2,7 @@
 
 **Live site: <https://jo85dingzhen.github.io/Edu-Eat/>**
 
-Find free food, networking, career events and talks on a map of campus events in 13 US cities, including Pittsburgh, New York, Boston, the Bay Area and Chicago. Start from your location or search a place, filter by what you are after, save an event and open the original listing. On macOS, launch **Open-EduEat.command**. See [map setup and sources](MAP.md) for other platforms and data coverage.
+Find free food on and near campus, and the club meetings, talks and campus events that come with it, on a map covering 98 college towns and cities in all 50 states and DC. Start from your location or search a place, filter by what you are after, save an event and open the original listing. On macOS, launch **Open-EduEat.command**. See [map setup and sources](MAP.md) for other platforms and data coverage.
 
 ## Original CampusFeeds mobile prototype
 

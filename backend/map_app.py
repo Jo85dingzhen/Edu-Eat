@@ -3,6 +3,8 @@
 import logging
 import threading
 from contextlib import asynccontextmanager
+from concurrent.futures import ThreadPoolExecutor
+from urllib.error import URLError
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -10,11 +12,14 @@ from fastapi import FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 
 if __package__:
-    from .campus import DAYS, ET, REGIONS, SOURCES
+    from .assets import PUBLIC_FILES, WEB
+    from .campus import CITY_KM, CITY_SOURCES, DAYS, ET, REGIONS, SOURCES, SOURCE_CAMPUS, TRANSIENT_HTTP, RestrictedCalendar, community, zone
 else:
-    from campus import DAYS, ET, REGIONS, SOURCES
+    from assets import PUBLIC_FILES, WEB
+    from campus import CITY_KM, CITY_SOURCES, DAYS, ET, REGIONS, SOURCES, SOURCE_CAMPUS, TRANSIENT_HTTP, RestrictedCalendar, community, zone
 
 log = logging.getLogger("uvicorn.error")
+fetch_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="calendar")
 
 
 class CalendarCache:
@@ -37,14 +42,19 @@ class CalendarCache:
             records = [
                 dict(item, source=name) for item in self.sources[name][1](today) if item
             ]
-        except Exception:
-            log.exception("Failed to update %s", name)
+        except Exception as error:
+            # Avoid logging URLs or field values that could contain contact data.
+            log.error("Failed to update %s (%s)", name, type(error).__name__)
             with self.lock:
-                self.state[name].update(busy=False, error=True)
+                transient = isinstance(error, (URLError, TimeoutError)) and getattr(error, "code", 500) in TRANSIENT_HTTP
+                restricted = isinstance(error, RestrictedCalendar) or getattr(error, "code", None) in {401, 403, 410}
+                if restricted:
+                    self.state[name].update(events=[], updated=None)
+                self.state[name].update(busy=False, error=True, transient=transient, restricted=restricted)
         else:
             with self.lock:
                 self.state[name].update(
-                    events=records, updated=datetime.now(ET), busy=False, error=False
+                    events=records, updated=datetime.now(ET), busy=False, error=False, transient=False, restricted=False
                 )
 
     def region(self, name):
@@ -57,25 +67,34 @@ class CalendarCache:
             for name, state in self.state.items():
                 if region and self.region(name) != region:
                     continue
+                tz = zone(self.region(name))
                 last = state["attempted"]
                 delay = 60 if manual or state["error"] else 600
                 if state["busy"] or (
                     last
-                    and last.date() == now.date()
+                    and last.astimezone(tz).date() == now.astimezone(tz).date()
                     and (now - last).total_seconds() < delay
                 ):
                     continue
                 state.update(busy=True, attempted=now)
-                threading.Thread(
-                    target=self.load, args=(name, now.date()), daemon=True
-                ).start()
+                fetch_pool.submit(self.load, name, now.astimezone(tz).date())
 
     def snapshot(self, now, region=None):
+        tz = zone(region)
+        now = now.astimezone(tz)
         today = now.date()
         last = today + timedelta(days=DAYS)
-        events, reports = {}, []
+        events, reports, sessions, listings = {}, [], set(), set()
         with self.lock:
-            for name, state in self.state.items():
+            # Engage's own interval is more precise than the synthetic daily,
+            # all-day copies that appear in the main NYU calendar.
+            engage = self.state.get("NYU Engage")
+            original = set()
+            if (region == "new-york" and engage and not engage["error"] and engage["updated"]
+                    and now - engage["updated"] < timedelta(hours=24)):
+                original = {e["url"] for e in engage["events"] if not e["allDay"]}
+            # Prefer a live copy over stale rows shared by multiple calendars.
+            for name, state in sorted(self.state.items(), key=lambda pair: pair[1]["error"]):
                 if region and self.region(name) != region:
                     continue
                 updated = state["updated"]
@@ -83,6 +102,7 @@ class CalendarCache:
                 reports.append(
                     {
                         "name": name,
+                        "campus": SOURCE_CAMPUS.get(name),
                         "url": self.sources[name][0],
                         "loading": state["busy"],
                         "updated": None if expired else updated.isoformat(),
@@ -92,15 +112,25 @@ class CalendarCache:
                 if expired:
                     continue
                 for item in state["events"]:
-                    stop = datetime.fromisoformat(item["end"] or item["start"])
-                    if (
-                        stop <= now
-                        or datetime.fromisoformat(item["start"]).date() >= last
-                    ):
+                    if name == "NYU Events" and item["allDay"] and item["url"] in original:
                         continue
+                    stop = datetime.fromisoformat(item["end"] or item["start"])
+                    start = datetime.fromisoformat(item["start"]).astimezone(tz)
+                    if stop <= now or start.date() >= last:
+                        continue
+                    # NYU Engage and NYU Events can syndicate the same session
+                    # with a few metres' difference in reported coordinates.
+                    key = (item["campus"], item["url"], start.timestamp(), item["title"].casefold())
+                    listing = (item["campus"], item["title"].casefold(), item["venue"].casefold(),
+                               item["start"], item["end"])
+                    if key in sessions or listing in listings:
+                        continue
+                    sessions.add(key)
+                    listings.add(listing)
                     events.setdefault(item["id"], item)
         return {
             "region": region,
+            "timezone": str(tz),
             "events": sorted(events.values(), key=lambda e: e["start"]),
             "sources": reports,
             "today": today,
@@ -114,7 +144,12 @@ cache = CalendarCache(SOURCES)
 
 def regions():
     """Covered cities and the schools whose calendars feed each one."""
-    return [dict(area, id=key) for key, area in REGIONS.items()]
+    with_city = {entry[2] for entry in CITY_SOURCES.values()}
+    return [
+        dict(area, id=key, cityRadiusKm=CITY_KM if key in with_city else None,
+             channels={label: community.CHANNELS[label] for label in area["schools"] if label in community.CHANNELS})
+        for key, area in REGIONS.items()
+    ]
 
 
 @asynccontextmanager
@@ -123,7 +158,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="EduEat Pittsburgh", lifespan=lifespan)
+app = FastAPI(title="EduEat Campus Map", lifespan=lifespan)
 
 
 @app.get("/data/regions.json")
@@ -145,9 +180,14 @@ def calendar(response: Response, refresh: bool = False, region: str = "pittsburg
     return region_calendar(region, response, refresh)
 
 
-app.mount(
-    "/", StaticFiles(directory=Path(__file__).with_name("web"), html=True), name="map"
-)
+class PublicMap(StaticFiles):
+    async def get_response(self, path, scope):
+        if path != "." and Path(path).as_posix() not in PUBLIC_FILES:
+            raise HTTPException(404)
+        return await super().get_response(path, scope)
+
+
+app.mount("/", PublicMap(directory=WEB, html=True), name="map")
 
 if __name__ == "__main__":
     import uvicorn
