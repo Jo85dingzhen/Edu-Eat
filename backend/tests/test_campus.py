@@ -1,0 +1,138 @@
+"""Offline checks for the Pittsburgh map. Run from the root with unittest discover."""
+
+import json
+import unittest
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
+from backend import campus
+from backend.map_app import CalendarCache
+
+
+class CampusTest(unittest.TestCase):
+    def test_food_is_distinct_from_free_entry(self):
+        for title in [
+            "Free admission and a lecture",
+            "Free food will not be provided",
+            "Lunch and Learn",
+            "Coffee available for purchase",
+            "Free tickets, bring your own lunch",
+            "Free pizza with museum admission",
+            "Gluten-free snacks",
+            "Snacks will not be provided",
+            "Lunch will be provided. Registration $10.",
+            "No complimentary meals",
+            "Free food? Not included.",
+        ]:
+            self.assertEqual(campus.food_label(title), "", title)
+        self.assertEqual(
+            campus.food_label("Complimentary light refreshments."), "Free food"
+        )
+        self.assertEqual(campus.food_label("Join us for free pizza!"), "Free food")
+        self.assertEqual(campus.food_label("Lunch will be provided."), "Food provided")
+        self.assertEqual(
+            campus.food_label("Guests receive a delicious holiday meal."),
+            "Food provided",
+        )
+
+    def test_locations_and_urls(self):
+        self.assertIsNone(
+            campus.locate("Sign in to download the location", (40.44, -79.95))
+        )
+        self.assertIsNone(campus.locate("Unknown hall", None))
+        self.assertIsNone(campus.locate("Hunt Library", (37, -122)))
+        self.assertEqual(
+            campus.locate("Hunt Library, floor 2", None), campus.VENUES["hunt library"]
+        )
+        self.assertFalse(campus.url("javascript:alert(1)"))
+
+    def test_ics(self):
+        ics = b"""BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART:20270110T170000Z
+DTEND:20270110T180000Z
+SUMMARY:Workshop
+LOCATION:Wean Hall
+URL:https://events.cmu.edu/1
+DESCRIPTION:Lunch will be provided.
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20270110
+SUMMARY:Open house
+LOCATION:Campus gallery
+GEO:40.441;-79.942
+URL:https://events.cmu.edu/2
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20270110T190000Z
+STATUS:CANCELLED
+SUMMARY:Free pizza
+LOCATION:Hunt Library
+URL:https://events.cmu.edu/3
+END:VEVENT
+END:VCALENDAR"""
+        with patch.object(campus, "get", return_value=ics):
+            a, b = list(
+                campus.calendar_events("calendar", "CMU", datetime(2027, 1, 10).date())
+            )
+        self.assertEqual(a["start"], "2027-01-10T12:00:00-05:00")
+        self.assertEqual(a["foodNote"], "Lunch will be provided.")
+        self.assertTrue(b["allDay"])
+        self.assertEqual(b["end"], "2027-01-11T00:00:00-05:00")
+
+    def test_pitt_pages_and_private_filter(self):
+        e = {
+            "title": "Meetup",
+            "status": "live",
+            "location_name": "William Pitt Union",
+            "localist_url": "https://calendar.pitt.edu/event/example",
+            "event_instances": [
+                {"event_instance": {"start": "2027-01-10T08:00:00-05:00"}}
+            ],
+        }
+        pages = [
+            {"events": [{"event": dict(e, private=True)}], "page": {"next_page": 2}},
+            {"events": [{"event": e}], "page": {}},
+        ]
+        with patch.object(campus, "get", side_effect=[json.dumps(p) for p in pages]):
+            self.assertEqual(len(list(campus.pitt())), 1)
+
+    def test_expiry_and_source_failures(self):
+        now = datetime.now(campus.ET)
+
+        def row(day):
+            return campus.event(
+                "CMU",
+                "Lecture",
+                "Wean Hall",
+                None,
+                day,
+                day + timedelta(hours=1),
+                "https://events.cmu.edu/",
+            )
+
+        live = row(now)
+        cache = CalendarCache(
+            {
+                "cmu": (
+                    "home",
+                    lambda _: [
+                        live,
+                        live,
+                        row(now - timedelta(days=1)),
+                        row(now + timedelta(days=15)),
+                    ],
+                )
+            }
+        )
+        cache.load("cmu", now.date())
+        self.assertEqual(len(cache.snapshot(now)["events"]), 1)
+        cache.sources["cmu"] = ("home", lambda _: 1 / 0)
+        with self.assertLogs("uvicorn.error", level="ERROR"):
+            cache.load("cmu", now.date())
+        self.assertTrue(cache.snapshot(now)["sources"][0]["error"])
+        self.assertEqual(len(cache.snapshot(now)["events"]), 1)
+        self.assertFalse(cache.snapshot(now + timedelta(hours=1))["events"])
+        cache.state["cmu"]["updated"] = now - timedelta(hours=25)
+        self.assertFalse(cache.snapshot(now)["events"])

@@ -1,4 +1,8 @@
-# CampusFeeds - Hyper-local Food & Event Finder
+# EduEat · Pittsburgh campus map
+
+Explore Pitt, CMU and nearby events on a live map. Filter by date or food availability, save an event and open the original listing. On macOS, launch **Open-EduEat.command**. See [map setup and sources](MAP.md) for other platforms and data coverage.
+
+## Original CampusFeeds mobile prototype
 
 A full-stack MVP application that helps students at UPitt and CMU find free food and academic events on campus.
 

@@ -12,7 +12,14 @@ import uuid
 import re
 from enum import Enum
 
+if __package__:
+    from .map_app import app as campus_map
+else:
+    from map_app import app as campus_map
+
 app = FastAPI(title="CampusFeeds API", version="1.0.0")
+
+app.mount("/map", campus_map)
 
 # CORS Configuration
 app.add_middleware(

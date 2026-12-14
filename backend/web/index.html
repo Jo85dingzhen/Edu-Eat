@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>EduEat · Pittsburgh campus map</title>
+    <meta name="theme-color" content="#fffefa" />
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="vendor/leaflet/leaflet.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"><img src="logo.svg" alt="" />Edu<span>Eat</span></a>
+      <span class="city"><i data-i="map-pin"></i>Pittsburgh, PA</span>
+      <label id="search"
+        ><i data-i="search"></i
+        ><input
+          type="search"
+          placeholder="Search events, food or places"
+          aria-label="Search events, food or places"
+          autocomplete="off"
+        /><kbd>/</kbd></label
+      >
+      <button id="saved" aria-pressed="false"><i data-i="bookmark"></i>Saved <b id="saveCount">0</b></button>
+    </header>
+    <main>
+      <aside>
+        <section class="head">
+          <div class="line">
+            <h1>Explore events</h1>
+            <button id="reload" title="Refresh calendars" aria-label="Refresh calendars">
+              <i data-i="refresh-cw"></i>
+            </button>
+          </div>
+          <div id="dates" class="row">
+            <button data-date="all" class="active">14 days</button><button data-date="now">Now</button
+            ><button data-date="today">Today</button><button data-date="tomorrow">Tomorrow</button
+            ><button id="choose" aria-label="Choose date"><i data-i="calendar-days"></i></button>
+          </div>
+          <div class="row" id="food">
+            <button data-food="all" class="active">All</button
+            ><button data-food="free"><i data-i="utensils"></i>Free food</button
+            ><button data-food="provided"><i data-i="coffee"></i>Food provided</button
+            ><button id="filters" title="Filter by category" aria-label="Filter by category">
+              <i data-i="sliders-horizontal"></i>
+            </button>
+          </div>
+        </section>
+        <div class="meta">
+          <strong id="count" aria-live="polite">Finding events…</strong
+          ><button id="status">
+            <span class="dot"></span><span id="sync">Connecting</span><i data-i="info"></i>
+          </button>
+        </div>
+        <div id="feed"></div>
+      </aside>
+      <section id="canvas" aria-label="Pittsburgh interactive event map">
+        <div id="map"></div>
+        <nav id="campus" aria-label="Area">
+          <button class="active" data-place="all">All areas</button><button data-place="Pitt">Pitt</button
+          ><button data-place="CMU">CMU</button><button data-place="Nearby">Nearby</button>
+        </nav>
+        <div id="tools">
+          <button id="fit" title="Fit events" aria-label="Fit events"><i data-i="scan"></i></button>
+          <button id="locate" title="My location" aria-label="My location">
+            <i data-i="locate-fixed"></i>
+          </button>
+          <div>
+            <button id="plus" aria-label="Zoom in"><i data-i="plus"></i></button
+            ><button id="minus" aria-label="Zoom out"><i data-i="minus"></i></button>
+          </div>
+        </div>
+        <div class="legend"><span></span>Food<span></span>Other events</div>
+        <div id="toast" hidden role="status"></div>
+      </section>
+    </main>
+    <button id="toggle"><i data-i="map"></i>Map</button>
+    <dialog id="panel">
+      <div class="line">
+        <h2></h2>
+        <button id="close" aria-label="Close"><i data-i="x"></i></button>
+      </div>
+      <div id="contents"></div>
+    </dialog>
+  </body>
+</html>
