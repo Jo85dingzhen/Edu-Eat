@@ -8,6 +8,7 @@ stale-on-error rule the local server uses.
 """
 
 import argparse
+import hashlib
 import json
 import shutil
 import sys
@@ -52,6 +53,16 @@ def dump(path, value):
     path.write_text(json.dumps(value, default=str, ensure_ascii=False, separators=(",", ":")))
 
 
+def stamp(out):
+    """Version the page's own files so a new deploy is never mixed with cached old code."""
+    page = out / "index.html"
+    html = page.read_text()
+    for name in ("app.js", "style.css"):
+        digest = hashlib.sha256((out / name).read_bytes()).hexdigest()[:10]
+        html = html.replace(f'"{name}"', f'"{name}?v={digest}"')
+    page.write_text(html)
+
+
 def build(out, previous=None):
     now = datetime.now(ET)
     cache = CalendarCache(SOURCES)
@@ -64,6 +75,7 @@ def build(out, previous=None):
         shutil.rmtree(out)
     shutil.copytree(WEB, out)
     (out / ".nojekyll").touch()
+    stamp(out)
     (out / "data").mkdir()
     index = regions()
     total = 0
