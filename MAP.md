@@ -27,7 +27,7 @@ The chip row combines a food filter with one topic. Tap a chip again to turn it 
 
 ## Live site
 
-The map is published at <https://jo85dingzhen.github.io/Edu-Eat/> by `.github/workflows/pages.yml`. GitHub Actions runs `backend/build_static.py` on every push to `main` and about every 30 minutes. It copies `backend/web` and writes `data/regions.json` plus one snapshot per city, such as `data/boston.json`. A calendar that fails keeps its last published events for up to 24 hours. The browser drops events that ended after the snapshot was built. GitHub pauses scheduled workflows in a repository with no activity for 60 days. Re-enable it from the Actions tab.
+The map is published at <https://jo85dingzhen.github.io/Edu-Eat/> by `.github/workflows/pages.yml`. GitHub Actions runs `backend/build_static.py` on every push to `main` and about every 30 minutes. It copies `backend/web` and writes `data/regions.json` plus one snapshot per city, such as `data/boston.json`. A calendar that fails keeps its last published events for up to 24 hours. The browser drops events that have ended since the snapshot was built. GitHub can start scheduled runs hours late or skip them, so the browser keeps showing a snapshot for up to three days and marks it Delayed. An older snapshot shows as unavailable. If GitHub cannot find the uploaded site when deploying, the workflow waits a minute and deploys again. GitHub pauses scheduled workflows in a repository with no activity for 60 days. Re-enable it from the Actions tab.
 
 ## Map key
 

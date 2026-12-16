@@ -33,6 +33,8 @@ function initTime() {
 const dayAfter = (key) => new Date(Date.parse(key + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const state = { place: 'all', includeCity: false, food: 'all', interest: 'all', date: 'all', q: '', saved: false };
 const NO_EVENTS = 'No events here yet';
+// After three days without a refresh the published snapshot is treated as unavailable.
+const SNAPSHOT_LIMIT = 3 * 86400000;
 const km = (a, b) => L.latLng(a).distanceTo(L.latLng(b)) / 1000;
 const miles = (k) => k * 0.621371;
 const distanceLabel = (k) => (k < 0.15 ? 'Steps away' : miles(k).toFixed(miles(k) < 10 ? 1 : 0) + ' mi');
@@ -885,18 +887,20 @@ async function update(manual = false) {
     offline = false;
     if (data.static) {
       const now = new Date();
+      const built = Date.parse(data.now);
       data.now = now.toISOString();
       data.today = dateKey(now);
-      // A CDN or a paused workflow may keep serving an old snapshot.
-      const expired = new Set();
-      for (const source of data.sources) {
-        if (source.updated && now - Date.parse(source.updated) > 86400000) {
-          expired.add(source.name);
+      // GitHub can run the scheduled refresh hours late, so a late snapshot stays on the map
+      // and the status line calls it delayed. The build already drops a calendar that has
+      // failed for a day. A snapshot over three days old means the refresh has stopped.
+      if (now - built > SNAPSHOT_LIMIT) {
+        for (const source of data.sources) {
           source.updated = null;
           source.error = true;
         }
+        data.events = [];
       }
-      data.events = data.events.filter((e) => !expired.has(e.source) && Date.parse(e.end || e.start) > now);
+      data.events = data.events.filter((e) => Date.parse(e.end || e.start) > now);
       next = 300000;
     }
     const loading = data.sources.some((s) => s.loading);
