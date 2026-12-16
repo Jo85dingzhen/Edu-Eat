@@ -163,7 +163,8 @@ class RepositoryTest(unittest.TestCase):
         r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
         r"(?i)\b(?:api[_-]?key|secret|password|client_secret|access_key)\b\s*[:=]\s*['\"][^'\"\s]{8,}['\"]",
         r"https?://[^/\s:@'\"]+:[^/\s@'\"]+@(?!example\.(?:com|org)/)",
-        r"/Users/[A-Za-z0-9._-]+|/private/(?:tmp|var/folders)/|/home/[a-z][a-z0-9_-]+/|C:\\\\Users\\\\",
+        # "/home/" right after a host name is a web page ("library.org/home/programs/"), not a home folder.
+        r"/Users/[A-Za-z0-9._-]+|/private/(?:tmp|var/folders)/|(?<![\w.-])/home/[a-z][a-z0-9_-]+/|C:\\\\Users\\\\",
     ]
     EMAIL = r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})"
     PUBLIC_EMAIL_HOSTS = ("example.com", "example.org", "users.noreply.github.com")
@@ -190,6 +191,16 @@ class RepositoryTest(unittest.TestCase):
             found += [f"{name}: email at {m.group(1)}" for m in re.finditer(self.EMAIL, text)
                       if not m.group(1).casefold().endswith(self.PUBLIC_EMAIL_HOSTS)]
         self.assertEqual(found, [])
+
+    def test_local_path_pattern(self):
+        import re
+
+        path = self.PATTERNS[-1]
+        home = "/Users/" + "someone/"  # split so this file holds no path itself
+        for leak in ("cd " + home, "/c" + home, "/mnt/c" + home, "vscode://file" + home, "/home/" + "someone/x",
+                     "/private/" + "tmp/x"):
+            self.assertRegex(leak, path, leak)
+        self.assertNotRegex("https://www.missoulapubliclibrary.org" + "/home/" + "programs/", path)
 
     def test_sensitive_files_are_ignored(self):
         import subprocess

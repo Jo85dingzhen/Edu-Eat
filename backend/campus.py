@@ -1,5 +1,6 @@
 """Public, in-person campus calendar adapters for US cities. No user credentials or geocoding."""
 
+import base64
 import hashlib
 import json
 import math
@@ -15,6 +16,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 from zoneinfo import ZoneInfo
 
 import certifi
+from dateutil.rrule import rrulestr
 from icalendar import Calendar
 
 if __package__:
@@ -79,6 +81,18 @@ PRIVATE_TEXT = re.compile(
     r"(?:log[ -]?in|sign[ -]?in) (?:with|using|to (?:see|view|access|download|register)|is required|required)|"
     r"(?:campus|university|andrew|net) ?(?:id|account) (?:is )?required|"
     r"(?:faculty|students?|staff) only)\b", re.I,
+)
+
+
+# Libraries and museums post their holiday hours as events ("Library Closed: Christmas Eve").
+# The closure word has to end the phrase, so "Closing Reception", "Closed-Loop Control",
+# "Library Closed Stacks" and "Closing Early Literacy Gaps" stay.
+_ENDS = r"(?=\s+for\b|\s*[–—:!.(]|\s+-\s|\s*$)"
+CLOSURE = re.compile(
+    rf"^\W*closed{_ENDS}|\b(?:library|museum|branch|building|center|centre|office|gallery)s? "
+    rf"(?:is |are |will be )?closed{_ENDS}|\bclos(?:ed|ing) early{_ENDS}|"
+    rf"\b(?:holiday|christmas|thanksgiving|new year'?s?)(?: (?:eve|day))? (?:closing|closure){_ENDS}",
+    re.I,
 )
 
 
@@ -393,7 +407,7 @@ def event(
     """free_food: the organizer tagged the listing with a Free Food perk.
     host: a registered student organization's public name (Engage only), so people can find the club."""
     title, place, link = text(title), text(place), url(link)
-    if re.search(r"\b(?:cancelled|canceled|postponed|sold out)\b", title, re.I):
+    if re.search(r"\b(?:cancelled|canceled|postponed|sold out)\b", title, re.I) or CLOSURE.search(title):
         return
     point = locate(place, coords, region, campus)
     if not (title and place and point and start and link):
@@ -522,7 +536,8 @@ def categories(e):
 NOTICES = re.compile(r"\bdisruptions and outages\b", re.I)
 
 
-def calendar_events(source, campus, today, region="pittsburgh"):
+def calendar_events(source, campus, today, region="pittsburgh", link=None):
+    """link(e): the event page, for feeds that leave URL out (Communico)."""
     for e in Calendar.from_ical(complete(get(source))).walk("VEVENT"):
         if (str(e.get("status", "")).upper() in {"CANCELED", "CANCELLED"}
                 or str(e.get("class", "PUBLIC")).upper() != "PUBLIC"
@@ -538,22 +553,115 @@ def calendar_events(source, campus, today, region="pittsburgh"):
             coords = e.decoded("GEO") if e.get("GEO") else None
         except (ValueError, TypeError):
             continue
+        # Communico writes an all-day item as 00:00 to 23:59 local time.
+        if (isinstance(start, datetime) and isinstance(end, datetime) and local(start, region).time() == time.min
+                and local(end, region).time() >= time(23, 59) and local(end, region).date() == local(start, region).date()):
+            start, end = local(start, region).date(), None
         image = e.get("X-LIVEWHALE-IMAGE") or e.get("ATTACH")
         if isinstance(image, list):
             image = image[0]
         yield event(
             campus,
             e.get("summary"),
-            e.get("location"),
+            # Communico writes "Branch - Room", or "Branch -" when no room is set.
+            re.sub(r"\s+-\s*$", "", str(e.get("location") or "")),
             coords,
             start,
             end,
-            e.get("URL"),
+            # Sidearm writes "&amp;" into its links. iCal itself writes "&" as is.
+            str(e.get("URL") or "").replace("&amp;", "&") or (link(e) if link else ""),
             e.get("description", ""),
             image,
             not isinstance(start, datetime),
             region,
         )
+
+
+def sidearm(base, campus, today, region):
+    """A Sidearm Sports athletics site: its all-sports iCal. An away game names another city's
+    arena, which matches no campus venue, so only home games reach the map."""
+    for row in calendar_events(base + "/calendar.ashx/calendar.ics?sport_id=0", campus, today, region):
+        if row:
+            # Links point at the admin host, which redirects to the public site.
+            row["url"] = row["url"].replace("://admin.", "://", 1)
+            yield row
+
+
+def communico(host, ages, today, region):
+    """A public library calendar on Communico: its iCal export, with each branch's GEO.
+    The export leaves out event links and ignores "days", so calendar_events cuts the window."""
+    query = {"feedType": "ical", "filters": {"location": ["all"], "ages": list(ages), "types": ["all"],
+                                             "tags": [], "term": "", "days": DAYS}}
+    feed = f"https://{host}/feeds?data=" + base64.b64encode(json.dumps(query).encode()).decode()
+    return calendar_events(feed, "City", today, region,
+                           link=lambda e: f"https://{host}/event/{e['UID']}" if e.get("UID") else "")
+
+
+def listed(value):
+    return value if isinstance(value, list) else [value] if value else []
+
+
+def occurrences(e, start, first, last):
+    """Start times of a Modern Events Calendar entry in [first, last): RRULE and RDATE dates
+    minus EXDATE. MEC writes RRULE UNTIL as the local end time with a "Z" ("Read with Dogs!",
+    15:30 to 16:30, ends UNTIL=20261229T163000Z), so UNTIL is read as local time here."""
+    times = {start}
+    if e.get("RRULE") and isinstance(start, datetime):
+        rule = e["RRULE"].to_ical().decode()
+        until = re.search(r"UNTIL=(\d{8})(?:T(\d{6}))?Z?", rule)
+        rule = re.sub(r";?UNTIL=[^;]*", "", rule).lstrip(";")
+        try:
+            times = set(rrulestr(rule, dtstart=start).between(first, last, inc=True))
+        except (ValueError, TypeError):
+            pass
+        if until:
+            stop = datetime.strptime(until.group(1) + (until.group(2) or "235959"), "%Y%m%d%H%M%S")
+            stop = stop.replace(tzinfo=start.tzinfo) if start.tzinfo else stop
+            times = {t for t in times if t <= stop}
+    for dates in listed(e.get("RDATE")):
+        times.update(d.dt for d in dates.dts if isinstance(d.dt, type(start)))
+    skipped = {d.dt.date() if isinstance(d.dt, datetime) else d.dt for dates in listed(e.get("EXDATE")) for d in dates.dts}
+    days = lambda t: t.date() if isinstance(t, datetime) else t
+    return sorted(t for t in times if days(t) not in skipped and first.date() <= days(t) < last.date())
+
+
+# Missoula Public Library's downtown building: the schema.org Place geo on its home page,
+# inside the city's parcel for 455 E Main St.
+MISSOULA_LIBRARY = (46.869614191250534, -113.9895245729844)
+
+
+def missoula_library(today):
+    """Missoula Public Library's public Modern Events Calendar iCal, downtown programs only.
+    A repeating program is one VEVENT with an RRULE, so each date in the window is listed."""
+    first = local(today, "missoula")
+    last = first + timedelta(days=DAYS)
+    seen = set()
+    for e in Calendar.from_ical(complete(get("https://www.missoulapubliclibrary.org/?mec-ical-feed=1"))).walk("VEVENT"):
+        place = str(e.get("location") or "")
+        if (not e.get("DTSTART") or str(e.get("status", "")).upper() in {"CANCELED", "CANCELLED"}
+                or str(e.get("class", "PUBLIC")).upper() != "PUBLIC"
+                or not re.search(r"\b455 E\.? Main\b|\bMissoula Public Library\b", place, re.I)
+                or re.search(r"\b(?:due|deadline)\W*$", str(e.get("summary") or ""), re.I)):
+            continue
+        start = e.decoded("DTSTART")
+        end = e.decoded("DTEND") if e.get("DTEND") else None
+        # A series saved as a zero-length entry at midnight is a placeholder, not a program time.
+        if isinstance(start, datetime) and end == start and start.time() == time.min:
+            continue
+        length = end - start if end else None
+        if length and length > timedelta(days=3):
+            continue  # reading challenges and other long runs
+        for when in occurrences(e, start, first, last):
+            if (e.get("summary"), when) in seen:
+                continue
+            seen.add((e.get("summary"), when))
+            yield event("City", e.get("summary"), place, MISSOULA_LIBRARY, when, when + length if length else None,
+                        e.get("URL"), e.get("description", ""), "", not isinstance(when, datetime), "missoula")
+
+
+# The Edith B. Siegrist Vermillion Public Library, 18 Church St: the label point of its footprint
+# in the City of Vermillion's building layer (Building_Footprints_View_Layer_Only, OBJECTID 1817).
+VERMILLION_LIBRARY = {"Edith B Siegrist Vermillion Public Library": (42.778618, -96.930373)}
 
 
 def museum():
@@ -758,6 +866,11 @@ def public_feed(host, provider, campus, region):
         return base + "/events", dartmouth, region
     if provider == "utah":
         return base + "/", lambda today: trumba("university-of-utah", campus, region), region
+    if provider.startswith("ics:"):
+        # A public iCal file on the school's own site, such as "ics:/feed/events.ics".
+        return base + "/events", lambda today: calendar_events(base + provider[4:], campus, today, region), region
+    if provider == "sidearm":
+        return base + "/calendar", lambda today: sidearm(base, campus, today, region), region
     if provider.startswith(("trumba:", "25live:")):
         kind, slug = provider.split(":", 1)
         publisher = "www.trumba.com" if kind == "trumba" else "25livepub.collegenet.com"
@@ -773,9 +886,11 @@ for region_id, _, school, provider, host in FEEDS:
     name = {
         "law": "Columbia Law", "penn_museum": "Penn Museum", "ucla": "UCLA Community",
         "princeton": "Princeton University Concerts",
-    }.get(provider, school + " Events")
+    }.get(provider, school + (" Athletics" if provider == "sidearm" else " Events"))
     # A school can have an official calendar and separate student-organization listings.
-    if provider in ("engage", "clubs") and any(f[2] == school and f[3] not in ("engage", "clubs") for f in FEEDS):
+    if provider in ("engage", "clubs") and any(
+        f[2] == school and f[3] not in ("engage", "clubs", "sidearm") for f in FEEDS
+    ):
         name = school + " Student Orgs"
     if name in SOURCES:
         raise ValueError(f"Duplicate calendar name: {name}")
@@ -847,6 +962,33 @@ CITY_SOURCES = {
         "https://www.nycgovparks.org/events",
         lambda today: (event("City", region="new-york", **item) for item in civic.nyc_parks(get)),
         "new-york",
+    ),
+    # Public libraries and nature centers near campuses that stay open over breaks.
+    "Princeton Public Library": (
+        "https://princetonlibrary.org/events/",
+        lambda today: communico("princetonlibrary.libnet.info", ("Adults",), today, "princeton"),
+        "princeton",
+    ),
+    "Alachua County Library District": (
+        "https://attend.aclib.us/events",
+        lambda today: communico("attend.aclib.us", ("Adults (19 and up)", "All Ages"), today, "gainesville"),
+        "gainesville",
+    ),
+    "Missoula Public Library": (
+        "https://www.missoulapubliclibrary.org/home/programs/program-calendar/",
+        missoula_library,
+        "missoula",
+    ),
+    "Montana Natural History Center": (
+        "https://www.montananaturalist.org/events/",
+        lambda today: tribe("https://www.montananaturalist.org", "City", today, "missoula"),
+        "missoula",
+    ),
+    "Vermillion Public Library": (
+        "https://vermillionpubliclibrary.org/programming/calendar/",
+        lambda today: (event("City", region="vermillion", **item)
+                       for item in civic.whofi(get, "vermillion-sd", VERMILLION_LIBRARY, today, DAYS)),
+        "vermillion",
     ),
 }
 for metro, title, site, audiences in civic.LIBRARIES:

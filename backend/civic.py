@@ -191,6 +191,46 @@ def san_francisco(fetch):
             break
 
 
+def whofi(fetch, site, places, today, days):
+    """A public WhoFi library calendar: the JSON its embedded calendar page reads.
+    places maps a branch name to a point the library or its city publishes."""
+    base = f"https://{site}.whofi.com"
+    last = today + timedelta(days=days)
+    rows = json.loads(fetch(f"{base}/calendar/fetch_calendar_events?locationid=&categoryid=&audienceid=&ageid="
+                            f"&start={today}T00:00:00&end={last}T00:00:00"))
+    if not isinstance(rows, list):
+        raise ValueError("Unexpected WhoFi data")
+    for row in rows:
+        # "closure" rows are holiday hours. Online programs and other places have no point.
+        if row.get("type") == "closure" or not row.get("id") or not row.get("start"):
+            continue
+        if (row.get("event_type") or "").strip().lower() not in ("in person", "in-person", "hybrid"):
+            continue
+        # event_status "1" is a cancelled program; status_message is usually empty.
+        if str(row.get("event_status")) == "1" or re.search(r"cancel+ed|postponed", row.get("status_message") or "", re.I):
+            continue
+        # An off-site program keeps the library as location_name and names the real place in
+        # location_address, which has no published point.
+        branch = (row.get("location_name") or "").strip()
+        if row.get("alternate_location") or branch not in places:
+            continue
+        try:
+            start = datetime.fromisoformat(row["start"])
+            end = datetime.fromisoformat(row["end"]) if row.get("end") else None
+        except (TypeError, ValueError):
+            continue
+        if not today <= start.date() < last:
+            continue
+        yield dict(
+            # "title" starts with the time ("6p | "); clean_title does not.
+            title=row.get("clean_title") or row.get("title"),
+            place=", ".join(filter(None, (branch, (row.get("room_name") or "").strip()))),
+            coords=places[branch], start=start, end=end, all_day=bool(row.get("allDay")),
+            link=f"{base}/calendar/event/{row['id']}", summary=row.get("desc") or "",
+            image=row.get("event_image") or "",
+        )
+
+
 def whitney(fetch, today, days):
     """Only on-site tours and programs at the Whitney. Dates are local to Manhattan."""
     for page in range(1, 6):

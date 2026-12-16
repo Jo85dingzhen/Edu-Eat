@@ -1,6 +1,7 @@
 """Offline integration tests for the public directory, calendars and static site."""
 
 import asyncio
+import base64
 import json
 import re
 import tempfile
@@ -267,6 +268,195 @@ class PublishersTest(unittest.TestCase):
         with patch.object(campus, "get", side_effect=campus.RestrictedCalendar()):
             with self.assertRaises(campus.RestrictedCalendar):
                 campus.SOURCES["UB Events"][1](date(2027, 1, 4))
+
+    def test_sidearm_home_games_only(self):
+        ics = b"""BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:1
+DTSTART:20270108T020000Z
+DTEND:20270108T040000Z
+SUMMARY:University of Montana Men's Basketball vs Weber State
+LOCATION:Missoula\\, Mont.\\, Dahlberg Arena/Robin Selvig Court
+URL:https://admin.gogriz.com/calendar.aspx?game_id=1&amp;sport_id=3
+END:VEVENT
+BEGIN:VEVENT
+UID:2
+DTSTART:20270110T020000Z
+SUMMARY:University of Montana Men's Basketball at Idaho
+LOCATION:Moscow\\, Idaho\\, ICCU Arena
+URL:https://admin.gogriz.com/calendar.aspx?game_id=2&amp;sport_id=3
+END:VEVENT
+END:VCALENDAR"""
+        home, load, region = campus.SOURCES["Montana Athletics"]
+        with patch.object(campus, "get", return_value=ics) as fetch:
+            game, = [r for r in load(date(2027, 1, 4)) if r]
+        self.assertEqual((home, region), ("https://gogriz.com/calendar", "missoula"))
+        self.assertEqual(fetch.call_args[0][0], "https://gogriz.com/calendar.ashx/calendar.ics?sport_id=0")
+        self.assertEqual(game["url"], "https://gogriz.com/calendar.aspx?game_id=1&sport_id=3")
+        self.assertEqual((game["lat"], game["lng"]), universities.VENUES["Montana"]["dahlberg arena"])
+        # Athletics is not an all-campus calendar, so Engage keeps its name. A school calendar renames it.
+        self.assertEqual(campus.SOURCE_CAMPUS["Montana Athletics"], "Montana")
+        self.assertIn("Montana Events", campus.SOURCES)
+        self.assertEqual(campus.SOURCES["UAlbany Student Orgs"][0], "https://albany.campuslabs.com/engage/events")
+        self.assertEqual(campus.SOURCES["UAlbany Events"][0], "https://events.albany.edu/")
+        self.assertEqual(campus.SOURCES["Princeton Events"][0], "https://www.princeton.edu/events")
+
+    def test_communico_library_links_and_branch_points(self):
+        ics = b"""BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:17724624
+DTSTART:20270105T200000Z
+DTEND:20270105T210000Z
+SUMMARY:Film: The Sheep Detectives
+LOCATION:Princeton Public Library - Community Room
+GEO:40.3516151;-74.6602621
+END:VEVENT
+BEGIN:VEVENT
+UID:2
+DTSTART:20270105T200000Z
+SUMMARY:Book talk
+LOCATION:Off-Site - Labyrinth Books
+GEO:0;0
+END:VEVENT
+BEGIN:VEVENT
+UID:4
+DTSTART:20270105T050000Z
+DTEND:20270106T045900Z
+SUMMARY:Adult Winter Reading Program
+LOCATION:Princeton Public Library -
+GEO:40.3516151;-74.6602621
+END:VEVENT
+BEGIN:VEVENT
+UID:3
+DTSTART:20270106T200000Z
+SUMMARY:Chess club
+LOCATION:Princeton Public Library -
+GEO:40.3516151;-74.6602621
+END:VEVENT
+END:VCALENDAR"""
+        home, load, region = campus.SOURCES["Princeton Public Library"]
+        with patch.object(campus, "get", return_value=ics) as fetch:
+            film, reading, chess = [r for r in load(date(2027, 1, 4)) if r]
+        query = json.loads(base64.b64decode(fetch.call_args[0][0].split("data=", 1)[1]))
+        self.assertEqual((query["feedType"], query["filters"]["ages"]), ("ical", ["Adults"]))
+        self.assertEqual(film["url"], "https://princetonlibrary.libnet.info/event/17724624")
+        self.assertEqual((film["campus"], film["venue"]), ("City", "Princeton Public Library - Community Room"))
+        self.assertEqual(chess["venue"], "Princeton Public Library")
+        self.assertTrue(reading["allDay"])
+        self.assertEqual((reading["start"], reading["end"]), ("2027-01-05T00:00:00-05:00", "2027-01-06T00:00:00-05:00"))
+
+    def test_missoula_library_repeats_and_placeholders(self):
+        ics = b"""BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:a
+DTSTART:20261216T210000Z
+DTEND:20261217T010000Z
+RRULE:FREQ=DAILY;COUNT=30
+EXDATE:20261224T210000Z,20261225T210000Z
+SUMMARY:Discovery Area Science Activity
+LOCATION:Level Two\\, Missoula Public Library\\, 455 E. Main St.
+URL:https://www.missoulapubliclibrary.org/program-calendar/discovery/
+END:VEVENT
+BEGIN:VEVENT
+UID:b
+DTSTART:20261216T000000Z
+DTEND:20261216T000000Z
+SUMMARY:Story Time
+LOCATION:Missoula Public Library
+URL:https://www.missoulapubliclibrary.org/program-calendar/story/
+END:VEVENT
+BEGIN:VEVENT
+UID:c
+DTSTART:20261217T170000Z
+DTEND:20261217T180000Z
+SUMMARY:Lolo story time
+LOCATION:Lolo Community Library
+URL:https://www.missoulapubliclibrary.org/program-calendar/lolo/
+END:VEVENT
+BEGIN:VEVENT
+UID:d
+DTSTART;VALUE=DATE:20261201
+DTEND;VALUE=DATE:20270101
+SUMMARY:Winter reading challenge
+LOCATION:Missoula Public Library
+URL:https://www.missoulapubliclibrary.org/program-calendar/reading/
+END:VEVENT
+BEGIN:VEVENT
+UID:f
+DTSTART;TZID=America/Denver:20261222T153000
+DTEND;TZID=America/Denver:20261222T163000
+RRULE:FREQ=WEEKLY;UNTIL=20261229T163000Z
+SUMMARY:Read with Dogs!
+LOCATION:Level Two\\, Missoula Public Library\\, 455 E. Main St.
+URL:https://www.missoulapubliclibrary.org/program-calendar/read-with-dogs/
+END:VEVENT
+BEGIN:VEVENT
+UID:e
+DTSTART:20261228T160000Z
+DTEND:20261228T170000Z
+SUMMARY:2026 Missoula Reads Completed Logs Due
+LOCATION:Missoula Public Library
+URL:https://www.missoulapubliclibrary.org/program-calendar/logs/
+END:VEVENT
+END:VCALENDAR"""
+        with patch.object(campus, "get", return_value=ics):
+            rows = [r for r in campus.missoula_library(date(2026, 12, 16)) if r]
+        dogs = [r["start"] for r in rows if r["title"] == "Read with Dogs!"]
+        self.assertEqual(dogs, ["2026-12-22T15:30:00-07:00", "2026-12-29T15:30:00-07:00"])
+        rows = [r for r in rows if r["title"] != "Read with Dogs!"]
+        self.assertEqual({r["title"] for r in rows}, {"Discovery Area Science Activity"})
+        days = [r["start"][:10] for r in rows]
+        self.assertEqual(len(days), 12)
+        self.assertEqual((days[0], days[-1]), ("2026-12-16", "2026-12-29"))
+        self.assertFalse({"2026-12-24", "2026-12-25"} & set(days))
+        self.assertEqual(rows[0]["start"], "2026-12-16T14:00:00-07:00")
+        self.assertEqual(rows[0]["end"], "2026-12-16T18:00:00-07:00")
+        self.assertEqual((rows[0]["lat"], rows[0]["lng"]), campus.MISSOULA_LIBRARY)
+
+    def test_whofi_library(self):
+        rows = [
+            {"id": 1, "type": "closure", "title": "Christmas", "start": "2026-12-25 00:00:00", "location_name": "Main"},
+            {"id": 2, "event_type": "In Person", "title": "6p | Puzzles and Pie", "clean_title": "Puzzles and Pie",
+             "start": "2026-12-29 18:00:00", "end": "2026-12-29 19:30:00", "location_name": "Main",
+             "room_name": "Meeting Room", "allDay": False, "desc": "Bring a friend."},
+            {"id": 3, "event_type": "Online", "title": "Zoom talk", "start": "2026-12-20 18:00:00", "location_name": "Main"},
+            {"id": 4, "event_type": "In Person", "title": "Park walk", "start": "2026-12-20 18:00:00", "location_name": "Park"},
+            {"id": 5, "event_type": "In Person", "title": "Talk", "status_message": "This event has been cancelled.",
+             "start": "2026-12-20 18:00:00", "location_name": "Main"},
+            {"id": 6, "event_type": "In Person", "title": "Next month", "start": "2027-01-20 18:00:00", "location_name": "Main"},
+            {"id": 7, "event_type": "In Person", "title": "Game night", "event_status": "1", "status_message": "",
+             "start": "2026-12-22 15:45:00", "location_name": "Main"},
+            {"id": 8, "event_type": "In Person", "title": "Paint and Sip", "alternate_location": True,
+             "location_address": "W Social House", "start": "2026-12-21 18:00:00", "location_name": "Main"},
+        ]
+        urls = []
+        fetch = lambda url: urls.append(url) or json.dumps(rows).encode()
+        item, = civic.whofi(fetch, "town", {"Main": (42.778618, -96.930373)}, date(2026, 12, 16), 14)
+        self.assertIn("&start=2026-12-16T00:00:00&end=2026-12-30T00:00:00", urls[0])
+        self.assertEqual((item["title"], item["place"]), ("Puzzles and Pie", "Main, Meeting Room"))
+        self.assertEqual(item["link"], "https://town.whofi.com/calendar/event/2")
+        row = campus.event("City", region="vermillion", **item)
+        self.assertEqual(row["start"], "2026-12-29T18:00:00-06:00")
+        with self.assertRaises(ValueError):
+            list(civic.whofi(lambda _: b'{"error": 1}', "town", {}, date(2026, 12, 16), 14))
+
+    def test_closure_notices_are_not_events(self):
+        when = datetime(2027, 1, 5, 10)
+        def listed(title):
+            return campus.event("NYU", title, "Kimmel", None, when, None, "https://events.nyu.edu/event/1", region="new-york")
+        for title in ["CLOSED FOR CHRISTMAS!", "Library Closed: Christmas Eve", "Christmas Eve Closing Early",
+                      "Christmas Day Closing", "Closed for Christmas Eve & Day", "Museum is closed", "Museum Closed",
+                      "Closed - Christmas Recess", "Student Wellness Center Closed",
+                      "Walter Center Closed for Winter Break", "UGA Golf Course Closing Early - Christmas Eve"]:
+            self.assertIsNone(listed(title), title)
+        for title in ["Closing Reception: Winter Show", "Closed Captioning Basics", "Closed-Captioned Screening",
+                      "Closing the Gap: Panel", "Closed-Loop Control Seminar", "Closed-Form Solutions",
+                      "Closed Geodesics on Surfaces", "Building Closed-Loop Systems", "Library Closed Stacks Tour",
+                      "Closing Early Literacy Gaps", "Holiday Closing Reception"]:
+            self.assertTrue(listed(title), title)
 
     def test_dartmouth_only_published_numeric_calendar_ids(self):
         page = b"""<a class="event-teaser__title-link" href="/events/event?event=23">Event</a>

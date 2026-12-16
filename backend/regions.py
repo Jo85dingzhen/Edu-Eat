@@ -10,6 +10,8 @@ DIRECTORY = {
 }
 
 # (metro, campus id, filter label, provider, public host)
+# provider "ics:<path>" reads a public iCal file on the host; "sidearm" reads an athletics
+# site's all-sports iCal, where only home games match a campus venue.
 FEEDS = [
     ("new-york", 193900, "NYU", "livewhale", "events.nyu.edu"),
     ("new-york", 190150, "Columbia", "law", "www.law.columbia.edu"),
@@ -47,6 +49,7 @@ FEEDS = [
     ("miami", 135717, "Miami Dade", "localist", "calendar.mdc.edu"),
     ("miami", 135726, "U Miami", "localist", "events.miami.edu"),
     ("albany", 196060, "UAlbany", "engage", "albany.campuslabs.com"),
+    ("albany", 196060, "UAlbany", "localist", "events.albany.edu"),
     ("buffalo", 196088, "UB", "engage", "buffalo.campuslabs.com"),
     ("geneseo", 196167, "SUNY Geneseo", "localist", "events.geneseo.edu"),
     ("rochester", 195030, "URochester", "localist", "events.rochester.edu"),
@@ -81,12 +84,14 @@ FEEDS = [
     ("charlottesville", 234076, "UVA", "engage", "virginia.campuslabs.com"),
     ("philadelphia", 215062, "Penn", "penn_museum", "www.penn.museum"),
     ("princeton", 186131, "Princeton", "princeton", "concerts.princeton.edu"),
+    ("princeton", 186131, "Princeton", "ics:/feed/events.ics", "www.princeton.edu"),
     ("durham", 198419, "Duke", "duke", "calendar.duke.edu"),
     ("chapel-hill", 199120, "UNC", "clubs", "heellife.unc.edu"),
     ("atlanta", 139755, "Georgia Tech", "engage", "gatech.campuslabs.com"),
     ("cincinnati", 201885, "Cincinnati", "clubs", "campuslink.uc.edu"),
     ("south-bend", 152080, "Notre Dame", "engage", "nd.campuslabs.com"),
     ("gainesville", 134130, "UF", "engage", "ufl.campuslabs.com"),
+    ("gainesville", 134130, "UF", "livewhale", "calendar.ufl.edu"),
     ("madison", 240444, "UW–Madison", "wisconsin", "today.wisc.edu"),
     ("morgantown", 238032, "WVU", "localist", "cal.wvu.edu"),
     ("birmingham", 100663, "UAB", "localist", "calendar.uab.edu"),
@@ -113,8 +118,10 @@ FEEDS = [
     ("oxford-ms", 176017, "Ole Miss", "localist", "eventcalendar.olemiss.edu"),
     ("starkville", 176080, "Mississippi State", "engage", "msstate.campuslabs.com"),
     ("hattiesburg", 176372, "Southern Miss", "localist", "calendar.usm.edu"),
+    ("hattiesburg", 176372, "Southern Miss", "sidearm", "southernmiss.com"),
     ("bozeman", 180461, "Montana State", "engage", "montanastate.campuslabs.com"),
     ("missoula", 180489, "Montana", "engage", "umt.campuslabs.com"),
+    ("missoula", 180489, "Montana", "sidearm", "gogriz.com"),
     ("omaha", 181394, "UNO", "localist", "events.unomaha.edu"),
     ("omaha", 181394, "UNO", "engage", "unomaha.campuslabs.com"),
     ("omaha", 181002, "Creighton", "clubs", "cuinvolved.creighton.edu"),
@@ -129,6 +136,7 @@ FEEDS = [
     ("clemson", 217882, "Clemson", "engage", "clemson.campuslabs.com"),
     ("columbia-sc", 218663, "South Carolina", "engage", "sc.campuslabs.com"),
     ("vermillion", 219471, "USD", "25live:USDPublicCalendar", "calendar.usd.edu"),
+    ("vermillion", 219471, "USD", "sidearm", "goyotes.com"),
     ("burlington", 231174, "UVM", "localist", "events.uvm.edu"),
     ("burlington", 230852, "Champlain", "tribe", "www.champlain.edu"),
     ("laramie", 240727, "Wyoming", "trumba:engage-uw", "www.uwyo.edu/uw/calendar"),

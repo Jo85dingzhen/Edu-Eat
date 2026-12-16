@@ -205,7 +205,9 @@
     "oval": [46.86003, -113.98512, "https://umt.campuslabs.com/engage/event/12612632"],
     "lommasson": [46.85965, -113.98806, "https://umt.campuslabs.com/engage/event/12699663"],
     "isb": [46.85801, -113.98652, "https://umt.campuslabs.com/engage/event/12796360"],
-    "uc": [46.86086, -113.98287, "https://umt.campuslabs.com/engage/event/12594719"]
+    "uc": [46.86086, -113.98287, "https://umt.campuslabs.com/engage/event/12594719"],
+    "dahlberg arena": [46.863926, -113.98335, "https://services2.arcgis.com/3FyEz1ZRTg2oyrLc/arcgis/rest/services/Campus_Base_Map_Data_Service/FeatureServer/1"],
+    "adams center": [46.863926, -113.98335, "https://services2.arcgis.com/3FyEz1ZRTg2oyrLc/arcgis/rest/services/Building_Label_Points/FeatureServer/0"]
   },
   "Montana State": {
     "student wellness center": [45.664534, -111.049754, "https://services3.arcgis.com/wFMTmfA0r0EYbLS3/arcgis/rest/services/Floor_Plan_Lookup_05092024/FeatureServer/2/query?where=OBJECTID%3D24535&outFields=longname,abrev&returnGeometry=true&outSR=4326&f=json"],
@@ -350,6 +352,23 @@
     "duff": [34.364086, -89.535633, "https://eventcalendar.olemiss.edu/api/2/places/47472096330574"],
     "johnson commons": [34.366261, -89.539368, "https://eventcalendar.olemiss.edu/api/2/places/43394054276544"]
   },
+  "Princeton": {
+    "185 nassau street": [40.350625, -74.654761, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270132%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "lewis arts complex": [40.342747, -74.659677, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270753%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "hurley gallery": [40.342747, -74.659677, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270753%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "friend center": [40.350341, -74.652769, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270616%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "chapel": [40.348844, -74.656962, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270051%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "university chapel": [40.348844, -74.656962, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270051%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "jadwin gymnasium": [40.34341, -74.648651, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270140%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "jadwin hall": [40.344889, -74.651637, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270141%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "firestone library": [40.349552, -74.657363, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270069%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "new graduate college": [40.34098, -74.666545, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270113%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "julis romo rabinowitz building": [40.349136, -74.655392, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270054%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "aaron burr hall": [40.350278, -74.656717, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270013%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "dodge hall": [40.347906, -74.657915, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270020%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "frist campus center": [40.346736, -74.655158, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270605%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"],
+    "carl a fields": [40.349082, -74.65172, "https://facgisprd.princeton.edu/server/rest/services/Building/Buildings/MapServer/0/query?where=BL_ID%3D%270586%27&outFields=NAME,PU_R25_NAME,BL_ID&returnGeometry=true&outSR=4326&f=json"]
+  },
   "South Carolina": {
     "russell house": [33.996433, -81.026864, "https://sc.edu/about/offices_and_divisions/russell_house/about/our_location/index.php"],
     "russell": [33.996433, -81.026864, "https://sc.edu/about/offices_and_divisions/russell_house/about/our_location/index.php"],
@@ -363,6 +382,10 @@
     "patterson hall": [33.99618, -81.02497, "https://sc.campuslabs.com/engage/event/12690388"],
     "bates west": [33.99055, -81.02488, "https://sc.campuslabs.com/engage/event/12918238"],
     "rh": [33.996433, -81.026864, "https://sc.edu/about/offices_and_divisions/russell_house/about/our_location/index.php"]
+  },
+  "Southern Miss": {
+    "reed green coliseum": [31.331043, -89.33793, "https://services.arcgis.com/jDD84VOqBEa0haCs/arcgis/rest/services/HattiesburgMS_PublicLayers_PSA_WFL1/FeatureServer/36/query?where=OBJECTID%3D148024&outFields=OBJECTID,Placename&returnGeometry=true&outSR=4326&f=json"],
+    "m m roberts stadium": [31.32901, -89.331268, "https://services.arcgis.com/jDD84VOqBEa0haCs/arcgis/rest/services/HattiesburgMS_PublicLayers_PSA_WFL1/FeatureServer/36/query?where=OBJECTID%3D157355&outFields=OBJECTID,Placename&returnGeometry=true&outSR=4326&f=json"]
   },
   "UAA": {
     "fine arts building": [61.19305, -149.812502, "https://25livepub.collegenet.com/calendars/uaa-student.json"],
@@ -440,7 +463,10 @@
     "library west": [29.651383, -82.342891, "https://campusmap.ufl.edu/assets/boundaries.json"],
     "weil hall": [29.648358, -82.348431, "https://campusmap.ufl.edu/assets/boundaries.json"],
     "anderson hall": [29.651585, -82.341892, "https://campusmap.ufl.edu/assets/boundaries.json"],
-    "keene flint": [29.651423, -82.344053, "https://campusmap.ufl.edu/assets/boundaries.json"]
+    "keene flint": [29.651423, -82.344053, "https://campusmap.ufl.edu/assets/boundaries.json"],
+    "tower hill arena": [29.649432, -82.351173, "https://campusmap.ufl.edu/assets/boundaries.json"],
+    "new physics building": [29.643902, -82.349798, "https://campusmap.ufl.edu/assets/boundaries.json"],
+    "university gallery": [29.64823, -82.339796, "https://campusmap.ufl.edu/assets/boundaries.json"]
   },
   "UH": {
     "student center north": [29.720787, -95.340652, "https://www.uh.edu/cdn/map/api/detailsData.php?shortName=UCN"],
@@ -591,7 +617,9 @@
     "baxter arena": [41.236087, -96.013261, "https://events.unomaha.edu/api/2/places?pp=100&page=1"]
   },
   "USD": {
-    "muc": [42.786214, -96.92536, "https://25livepub.collegenet.com/calendars/USDPublicCalendar.json"]
+    "muc": [42.786214, -96.92536, "https://25livepub.collegenet.com/calendars/USDPublicCalendar.json"],
+    "sanford coyote sports center": [42.790083, -96.927767, "https://services8.arcgis.com/f5akCEJI8E26cilQ/arcgis/rest/services/Building_Footprints_View_Layer_Only/FeatureServer/0/query?where=OBJECTID%3D3483&outFields=OBJECTID,BUILDINGNAME,BUILDINGUSE,ADDRESS&returnCentroid=true&outSR=4326&f=json"],
+    "dakotadome": [42.791158, -96.927731, "https://services8.arcgis.com/f5akCEJI8E26cilQ/arcgis/rest/services/Building_Footprints_View_Layer_Only/FeatureServer/0/query?where=OBJECTID%3D2666&outFields=OBJECTID,BUILDINGNAME,BUILDINGUSE,ADDRESS&returnCentroid=true&outSR=4326&f=json"]
   },
   "UVM": {
     "howe library": [44.477239, -73.196719, "https://events.uvm.edu/api/2/places/45118670488312"],
