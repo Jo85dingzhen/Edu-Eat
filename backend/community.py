@@ -38,6 +38,7 @@ STRUCTURED_DATA = SoupStrainer("script", type="application/ld+json")
 # Direct, optional links only. These never trigger a browser embed, a scrape,
 # a login request, or the creation of a map pin.
 CHANNELS = {
+    "Dartmouth": [("College events calendar", "https://home.dartmouth.edu/events")],
     "Pitt": [
         ("Chabad at Pitt · Student Shabbat meals", "https://www.chabadatpitt.org/shabbat"),
         ("Pitt Program Council", "https://ppc.pitt.edu/"),

@@ -7,6 +7,9 @@ from bs4 import BeautifulSoup
 
 CMU_BREAK = "https://www.cmu.edu/housing/residential-experience/winter-break-resources.html"
 HILLEL = "https://hilleljuc.org/shabbat-holidays/shabbat-at-hillel/"
+CHICAGO = "https://iskconchicago.com/sunday-feast/"
+DALLAS = "https://www.iskcondallas.org/sunday"
+MINNESOTA = "https://iskconminnesota.org/"
 BERKELEY = "https://iskconberkeley.us/sunday-feast/"
 BOSTON = "https://iskconboston.org/schedules/weekly"
 BOSTON_MEALS = "https://iskconboston.org/free-food"
@@ -20,6 +23,10 @@ PAUSED = re.compile(
 
 def confirmed(get, url, *terms):
     doc = BeautifulSoup(get(url).decode("utf-8"), "html.parser")
+    if url == MINNESOTA:
+        # Recurring donation cancellation terms are unrelated to the Sunday program.
+        for form in doc.select("#paypal-donate-form"):
+            form.decompose()
     listing = " ".join(doc.stripped_strings).casefold().replace("–", "-")
     listing = " ".join(listing.split())
     # A changed schedule is a withdrawal, not a network failure. Don't restore old pins.
@@ -62,6 +69,33 @@ def berkeley(get, today, days):
                           place="ISKCON Berkeley, 2334 Stuart St", coords=(37.859262, -122.260965),
                           link=BERKELEY, summary="Free vegetarian meal for attendees after chanting and a spiritual talk. "
                           "The time shown is the start of the program. Donations are optional.")
+
+
+def chicago(get, today, days):
+    if confirmed(get, CHICAGO, "every sunday at 5:00 pm - 8:00 pm", "1716 w lunt ave. chicago",
+                 "a sumptuous vegetarian feast", "everyone is invited to attend", "cost: free though donations"):
+        yield from weekly(today, days, 6, time(17), time(20), title="Sunday Feast and kirtan at ISKCON Chicago",
+                          place="ISKCON Chicago, 1716 W Lunt Ave", coords=(42.009064, -87.672657), link=CHICAGO,
+                          summary="Free vegetarian meal with the Sunday program. Donations are optional. "
+                          "The listed time is the program start.")
+
+
+def dallas(get, today, days):
+    if confirmed(get, DALLAS, "a free dinner served on sundays from 6:30pm - 8:30pm", "5430 gurley ave, dallas",
+                 "vegetarian dinner", "either outside or upstairs in the community hall"):
+        yield from weekly(today, days, 6, time(18, 30), time(20, 30), title="Sunday dinner at ISKCON Dallas",
+                          place="ISKCON Dallas, 5430 Gurley Ave", coords=(32.793676, -96.750731), link=DALLAS,
+                          summary="Free vegetarian dinner outside or upstairs in the community hall. "
+                          "The restaurant is a separate paid option.")
+
+
+def minneapolis(get, today, days):
+    if confirmed(get, MINNESOTA, "free vegetarian feast", "open to everyone, every sunday",
+                 "sun 4:00-7:30 pm", "4000 minnehaha ave, minneapolis"):
+        yield from weekly(today, days, 6, time(16), time(19, 30), title="Sunday Feast and kirtan at ISKCON Minnesota",
+                          place="ISKCON Minnesota, 4000 Minnehaha Ave", coords=(44.930479, -93.221329),
+                          link=MINNESOTA, summary="Free vegetarian meal as part of the Sunday gathering. "
+                          "The program starts with chanting and a class.")
 
 
 def boston(get, today, days):

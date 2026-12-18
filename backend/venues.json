@@ -1,4 +1,30 @@
 {
+  "Auburn": {
+    "melton student center": [32.602212, -85.487105, "https://calendar.auburn.edu/student_center_338_86"],
+    "msc ballroom": [32.602212, -85.487105, "https://calendar.auburn.edu/student_center_338_86"],
+    "corley building": [32.599675, -85.484268, "https://calendar.auburn.edu/corley_building_294"],
+    "cater lawn": [32.6038, -85.484846, "https://calendar.auburn.edu/cater_lawn_154"]
+  },
+  "Oregon": {
+    "erb memorial union": [44.044662, -123.073987, "https://calendar.uoregon.edu/ErbMemorialUnion"],
+    "knight law school": [44.043144, -123.069603, "https://calendar.uoregon.edu/william_w_knight_law_center"],
+    "knight law center": [44.043144, -123.069603, "https://calendar.uoregon.edu/william_w_knight_law_center"]
+  },
+  "Purdue": {
+    "bechtel innovation design center": [40.427443, -86.918888, "https://events.purdue.edu/bechtel_innovation_design_center"],
+    "stewart center": [40.42476, -86.911951, "https://events.purdue.edu/stewart_center"],
+    "stew": [40.42476, -86.911951, "https://events.purdue.edu/stewart_center"],
+    "wilmeth active learning center": [40.427173, -86.913743, "https://events.purdue.edu/thomas_s_and_harvey_d_wilmeth_active_learning_center"],
+    "walc": [40.427173, -86.913743, "https://events.purdue.edu/thomas_s_and_harvey_d_wilmeth_active_learning_center"],
+    "purdue memorial union": [40.424724, -86.910546, "https://events.purdue.edu/purdue_memorial_union"]
+  },
+  "UAB": {
+    "hill student center": [33.501642, -86.807205, "https://calendar.uab.edu/hill_student_center"]
+  },
+  "UCF": {
+    "addition financial arena": [28.607314, -81.197441, "https://www.ucf.edu/location/addition-financial-arena/"],
+    "student union": [28.601908, -81.200568, "https://www.ucf.edu/location/student-union/"]
+  },
   "ASU": {
     "ross blakley hall": [33.417124, -111.929642, "https://gisprodportal.asu.edu/server/rest/services/University_Facilities/FeatureServer/0/query?where=BLDG_CODE%3D%27RBHL%27&outFields=BLDG_NAME,BLDG_CODE&returnGeometry=true&outSR=4326&f=json"],
     "lsc": [33.419993, -111.93375, "https://gisprodportal.asu.edu/server/rest/services/University_Facilities/FeatureServer/0/query?where=BLDG_CODE%3D%27LSC%27&outFields=BLDG_NAME,BLDG_CODE&returnGeometry=true&outSR=4326&f=json"],

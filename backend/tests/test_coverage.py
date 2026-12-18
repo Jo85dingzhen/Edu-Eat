@@ -459,11 +459,23 @@ END:VCALENDAR"""
                       "Closing Early Literacy Gaps", "Holiday Closing Reception"]:
             self.assertTrue(listed(title), title)
 
-    def test_dartmouth_only_published_numeric_calendar_ids(self):
-        page = b"""<a class="event-teaser__title-link" href="/events/event?event=23">Event</a>
-        <a class="event-teaser__title-link" href="https://example.net">Other</a>"""
-        self.assertEqual(list(universities.dartmouth_feeds(lambda _: page, "https://home.dartmouth.edu")),
-                         ["https://events.dartmouth.edu/events/23/export.ics"])
+    def test_dartmouth_only_imports_public_libcal_sessions_on_its_own_host(self):
+        template = """BEGIN:VEVENT
+SUMMARY:Workshop
+LOCATION:Berry 180A
+DTSTART:20270111T170000Z
+URL:{}
+END:VEVENT
+"""
+        base = "https://libcal.dartmouth.edu"
+        links = [base + "/event/23", base + "/calendar/library/exhibit", "https://example.org/event/24",
+                 base + "/event/private", base + "/login", base + "/event/42?key=secret"]
+        feed = "BEGIN:VCALENDAR\nVERSION:2.0\n" + "".join(template.format(link) for link in links) + "END:VCALENDAR"
+        with patch.object(campus, "get", return_value=feed.encode()) as fetch:
+            rows = list(campus.SOURCES["Dartmouth Libraries"][1](datetime(2027, 1, 10).date()))
+        self.assertEqual([r["url"] for r in rows], links[:2])
+        self.assertTrue(all(r["campus"] == "Dartmouth" and r["start"].endswith("12:00:00-05:00") for r in rows))
+        fetch.assert_called_once_with(base + "/ical_subscribe.php?src=p&cid=214")
 
 
 class PublishTest(unittest.TestCase):

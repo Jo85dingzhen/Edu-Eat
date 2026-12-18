@@ -1,12 +1,14 @@
 """Public university calendars with campus-specific formats. Keep venue matches school-scoped."""
 
 import json
+import logging
 import re
 import xml.etree.ElementTree as ElementTree
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from urllib.error import URLError
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
@@ -55,6 +57,12 @@ VENUES = {
         "berry squash courts": (43.7029774, -72.2828314),
         "thompson arena": (43.7009854, -72.2808264),
         "baker library": (43.705206, -72.288702),
+        "baker berry library": (43.705206, -72.288702),
+        "berry 180a": (43.705704, -72.288615),
+        "berry 183": (43.705704, -72.288615),
+        "rauner library": (43.704459, -72.288193),
+        "feldberg library": (43.705022, -72.295051),  # Murdough Center
+        "haldeman": (43.706199, -72.289164),
         "baker 102": (43.705206, -72.288702),
         "rollins chapel": (43.704484, -72.287261),
         "remsen": (43.708438, -72.285336),
@@ -85,6 +93,11 @@ VENUES = {
         "culc": (33.774358, -84.396463),
         "clough undergraduate learning commons": (33.774358, -84.396463),
         "klaus": (33.777524, -84.394128),
+    },
+    "SMU": {
+        "moody coliseum": (32.84028, -96.78056),  # en.wikipedia.org/wiki/Moody_Coliseum
+        "robson lindley aquatics center": (32.84142, -96.77320),  # mapcarta.com/W547767566
+        "washburne soccer and track stadium": (32.839642, -96.783014),  # smumustangs.com/facilities
     },
     "Harvard": {"smith campus center": (42.372951, -71.118484)},
 }
@@ -332,6 +345,9 @@ def unm(fetch, base, today, days):
                    summary=row.findtext("description") or row.findtext("summary"), all_day=all_day)
 
 
+TRANSIENT_HTTP = {408, 500, 502, 503, 504}
+
+
 def manoa(fetch, base, today, days, limit=60):
     """UH Manoa's public campus calendar: month pages list events and each event's public iCal file
     gives its time, room and description. Capped so a refresh never sends more than ~60 requests."""
@@ -345,8 +361,20 @@ def manoa(fetch, base, today, days, limit=60):
         return moment.replace(tzinfo=timezone.utc) if found[3] else moment
 
     last = today + timedelta(days=days)
+    details_available = True
     for month in sorted({(today + timedelta(n)).strftime("%Y/%m") for n in range(days)}):
-        page = BeautifulSoup(fetch(f"{base}/calendar/manoa/{month}").decode("utf-8"), "html.parser")
+        scope = "manoa"
+        try:
+            raw = fetch(f"{base}/calendar/manoa/{month}")
+        except (URLError, TimeoutError) as exc:
+            if getattr(exc, "code", 500) not in TRANSIENT_HTTP:
+                raise
+            # The university also publishes a systemwide calendar. Only import rows
+            # explicitly marked as Mānoa, even if another campus has a homonymous venue.
+            logging.warning("UH Mānoa month unavailable, using UH systemwide listings")
+            scope = "uh"
+            raw = fetch(f"https://hawaii.edu/calendar/uh/{month}")
+        page = BeautifulSoup(raw.decode("utf-8"), "html.parser")
         listing = page.select_one("#eventListDiv")
         if listing is None:
             raise ValueError("Unrecognized UH Manoa calendar")
@@ -357,23 +385,46 @@ def manoa(fetch, base, today, days, limit=60):
                 day = datetime.strptime(f"{heading.get_text(strip=True)} {month[:4]}", "%A, %B %d %Y").date()
                 continue
             cell = row.select_one("td.eventTitle")
-            link = cell.select_one('a[href^="/calendar/manoa/"]') if cell else None
-            event_id = re.search(r"/(\d+)\.html", link["href"]) if link else None
+            link = cell.select_one(f'a[href^="/calendar/{scope}/"]') if cell else None
+            event_id = re.fullmatch(rf"/calendar/{scope}/{month}/[0-9]{{2}}/([0-9]+)\.html(?:\?e[td]_id=[0-9]+)?",
+                                    link["href"]) if link else None
             if not day or not event_id or not today <= day < last:
                 continue
-            if limit <= 0:
-                return
-            limit -= 1
             title, href = link.get_text(" ", strip=True), base + link["href"]
             link.extract()
-            listed = re.sub(r"^M[āa]noa Campus,\s*", "", cell.get_text(" ", strip=True))
-            ical = fetch(f"{base}/site/scripts/calendar-ical.php?eid={event_id[1]}&edt={day:%Y%m%d}")
+            listed, on_campus = re.subn(r"^M[āa]noa Campus,\s*", "", cell.get_text(" ", strip=True))
+            if scope == "uh" and not on_campus:
+                continue
+            if not link["href"].startswith(f"/calendar/{scope}/{day:%Y/%m/%d}/"):
+                continue
+            ical = None
+            if details_available and limit > 0:
+                limit -= 1
+                try:
+                    ical = fetch(f"{base}/site/scripts/calendar-ical.php?eid={event_id[1]}&edt={day:%Y%m%d}")
+                except (URLError, TimeoutError) as exc:
+                    if getattr(exc, "code", None) == 404:
+                        continue  # withdrawn occurrence
+                    if getattr(exc, "code", 500) not in TRANSIENT_HTTP:
+                        raise
+                    logging.warning("UH Mānoa iCal unavailable, using published month times and rooms")
+                    details_available = False
+            if ical is None:
+                clock = row.find("td").get_text(strip=True)
+                if not on_campus or not listed or not re.fullmatch(r"(?:0?[1-9]|1[0-2]):[0-5]\d[ap]m", clock, re.I):
+                    continue
+                when = datetime.strptime(clock, "%I:%M%p").time()
+                yield dict(title=title, place=listed, coords=None, start=datetime.combine(day, when),
+                           end=None, link=href, summary="", all_day=False)
+                continue
             ical = re.sub(r"\r?\n[ \t]", "", ical.decode("utf-8", "replace"))
 
             def field(name):
                 found = re.search(rf"^{name}(?:;[^:\r\n]*)?:(.*?)\r?$", ical, re.M)
                 return found[1].replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";") if found else ""
 
+            if field("CLASS").upper() not in ("", "PUBLIC") or field("STATUS").upper() in ("CANCELED", "CANCELLED"):
+                continue
             start, end = stamp(field("DTSTART")), stamp(field("DTEND"))
             if start is None:
                 continue
@@ -397,16 +448,3 @@ CUSTOM_FEEDS = {
     "ucla": ("/", ucla),
     "penn_museum": ("/calendar/", penn_museum),
 }
-
-
-def dartmouth_feeds(fetch, base):
-    """Dartmouth publishes one iCal file per event on its public upcoming-events page."""
-    page = BeautifulSoup(fetch(base + "/events").decode("utf-8"), "html.parser")
-    ids = set()
-    for link in page.select(".event-teaser__title-link[href]")[:10]:
-        match = re.fullmatch(r"/events/event\?event=(\d+)", link["href"])
-        if match and match[1] not in ids:
-            ids.add(match[1])
-            yield f"https://events.dartmouth.edu/events/{match[1]}/export.ics"
-    if not ids and "no events" not in page.get_text(" ", strip=True).lower():
-        raise ValueError("Unrecognized Dartmouth calendar")

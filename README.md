@@ -16,11 +16,13 @@ Find campus events with free food, see where they happen and check the original 
 
 ## Coverage
 
-The map brings together **201 public calendars** for **123 schools** in **98 cities and college towns** across all 50 states and DC. It shows the next 14 days. The wider college directory also helps you find nearby listings or a school's own website. Some schools have no public events during breaks.
+The map brings together **222 public calendars** for **130 schools** in **102 cities and college towns** across all 50 states and DC. It shows the next 14 days. The wider college directory also helps you find nearby listings or a school's own website. Some schools have no public events during breaks.
 
 In [Pittsburgh](https://jo85dingzhen.github.io/Edu-Eat/?city=pittsburgh&food=free), choose Pitt or CMU to focus on campus. Turn on **Include city events** for nearby library programs and student dinners. Open **Public calendars** for pantry hours and community meals. [Boston](https://jo85dingzhen.github.io/Edu-Eat/?city=boston&food=free) and [Berkeley](https://jo85dingzhen.github.io/Edu-Eat/?city=bay-area&campus=Berkeley&nearby=1&food=free) also list weekly programs that include a free vegetarian meal.
 
 In [New York](https://jo85dingzhen.github.io/Edu-Eat/?city=new-york), switch between NYU, Columbia, Barnard, The New School and seven other campuses. Choose **City** for nearby parks, museums, arts events and Luma listings. Select the update time to see which sources responded and when.
+
+Student organizations publish food offers on [Purdue BoilerLink](https://boilerlink.purdue.edu/events), [KU’s events board](https://ku.campuslabs.com/engage/events) and other public campus calendars. Try [West Lafayette](https://jo85dingzhen.github.io/Edu-Eat/?city=west-lafayette&food=free), [Lawrence](https://jo85dingzhen.github.io/Edu-Eat/?city=lawrence&food=free) or [Chicago](https://jo85dingzhen.github.io/Edu-Eat/?city=chicago&food=free). Check the organizer’s page for eligibility, especially during school breaks.
 
 [Duke and Durham](https://jo85dingzhen.github.io/Edu-Eat/?city=durham) and [Dartmouth and Hanover](https://jo85dingzhen.github.io/Edu-Eat/?city=hanover) combine campus calendars, home games and nearby library events. Their feeds refresh independently.
 

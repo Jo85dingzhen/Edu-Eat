@@ -35,7 +35,7 @@ DAYS = 14
 CITY_KM = 8
 # Several schools share the same provider. Bound parallelism across hostnames.
 LOCALIST_SLOTS = threading.BoundedSemaphore(3)
-TRANSIENT_HTTP = {408, 500, 502, 503, 504}
+TRANSIENT_HTTP = universities.TRANSIENT_HTTP
 TLS = ssl.create_default_context()
 # Some local Python builds lack intermediate certificates that university servers rely on.
 TLS.load_verify_locations(certifi.where())
@@ -893,16 +893,22 @@ def public_feed(host, provider, campus, region):
                 yield event(campus, region=region, **row)
 
         return base + home, load, region
-    if provider == "dartmouth":
-        def dartmouth(today):
-            for feed in universities.dartmouth_feeds(get, base):
-                yield from calendar_events(feed, campus, today, region)
-        return base + "/events", dartmouth, region
+    if provider.startswith("libcal:"):
+        cid = provider.split(":")[1]
+        feed = f"{base}/ical_subscribe.php?src=p&cid={cid}"
+
+        def workshops(today):
+            for row in calendar_events(feed, campus, today, region):
+                if row and re.fullmatch(re.escape(base) + r"/(?:event/[0-9]+|calendar/[\w-]+/[\w-]+)", row["url"]):
+                    yield row
+
+        return base + "/calendar?cid=" + cid, workshops, region
     if provider == "utah":
         return base + "/", lambda today: trumba("university-of-utah", campus, region), region
     if provider.startswith("ics:"):
         # A public iCal file on the school's own site, such as "ics:/feed/events.ics".
-        return base + "/events", lambda today: calendar_events(base + provider[4:], campus, today, region), region
+        home = base + ("/upcoming/" if campus == "UCF" else "/events")
+        return home, lambda today: calendar_events(base + provider[4:], campus, today, region), region
     if provider == "sidearm":
         return base + "/calendar", lambda today: sidearm(base, campus, today, region), region
     if provider.startswith(("trumba:", "25live:")):
@@ -920,6 +926,8 @@ for region_id, _, school, provider, host in FEEDS:
     name = {
         "law": "Columbia Law", "penn_museum": "Penn Museum", "ucla": "UCLA Community",
         "princeton": "Princeton University Concerts",
+        "libcal:214": "Dartmouth Libraries", "libcal:17691": "Dartmouth Reproducible Research",
+        "libcal:18342": "Dartmouth Writing Program",
     }.get(provider, school + (" Athletics" if provider == "sidearm" else " Events"))
     # A school can have an official calendar and separate student-organization listings.
     if provider in ("engage", "clubs") and any(
@@ -969,6 +977,9 @@ def libcal_source(region, host, cid, locate_room):
 
 CITY_SOURCES = {
     "Hillel JUC · Student dinners": program_source(programs.HILLEL, "City", programs.hillel, "pittsburgh"),
+    "ISKCON Chicago": program_source(programs.CHICAGO, "City", programs.chicago, "chicago"),
+    "ISKCON Dallas": program_source(programs.DALLAS, "City", programs.dallas, "dallas"),
+    "ISKCON Minnesota": program_source(programs.MINNESOTA, "City", programs.minneapolis, "minneapolis"),
     "ISKCON Boston": program_source(programs.BOSTON, "City", programs.boston, "boston"),
     "ISKCON Berkeley": program_source(programs.BERKELEY, "City", programs.berkeley, "bay-area"),
     "Carnegie Library of Pittsburgh · Food events": (

@@ -1,6 +1,6 @@
 # EduEat · Campus events map
 
-The map shows free food and public, in-person campus events in 98 college towns and cities, covering all 50 states and DC, over a rolling 14-day window. Free food comes first, but club meetings, talks and campus life events are listed too. On a phone, tap **Map** or **List** for a larger view. Select a marker to see the event, switch between nearby sessions, open the organizer’s page or get walking directions.
+The map shows free food and public, in-person campus events in 102 college towns and cities, covering all 50 states and DC, over a rolling 14-day window. Free food comes first, but club meetings, talks and campus life events are listed too. On a phone, tap **Map** or **List** for a larger view. Select a marker to see the event, switch between nearby sessions, open the organizer’s page or get walking directions.
 
 ## Getting started
 
@@ -14,9 +14,9 @@ The city button in the header reopens the picker. The choice is remembered, and 
 
 ## Cities
 
-`FEEDS` in `backend/regions.py` lists every city, school and calendar: 98 cities in all 50 states and DC. Most schools publish an official calendar, and many also have student-organization listings on Campus Labs Engage, where clubs post meetings with free food. Public city calendars (libraries, museums, parks and Luma) are added in the larger cities, and in college towns whose only school calendar goes quiet over breaks.
+`FEEDS` in `backend/regions.py` lists every city, school and calendar: 102 cities in all 50 states and DC. Most schools publish an official calendar, and many also have student-organization listings on Campus Labs Engage, where clubs post meetings with free food. Public city calendars (libraries, museums, parks and Luma) are added in the larger cities, and in college towns whose only school calendar goes quiet over breaks.
 
-To add a school, add a `(city, IPEDS id, label, provider, host)` row to `FEEDS`. These providers work without new code: `localist` (`/api/2/events`), `livewhale` (`/live/ical/events`), `engage` (`*.campuslabs.com`), `clubs` (Engage on the school's own domain), `tribe` (WordPress Events Calendar), `trumba:<calendar>`, `25live:<calendar>`, `ics:<path>` (any public iCal file on the host) and `sidearm` (an athletics site's all-sports iCal; away games name another city's arena, so only home games are mapped). Schools with their own systems have adapters in `backend/universities.py`. Only events whose listing has coordinates inside the radius are mapped. When a calendar names buildings without coordinates, the event is matched against that school's own building list: `backend/venues.json` (with `VENUES` in `backend/universities.py` and `backend/nyc.py`). Each `venues.json` entry is `"name": [lat, lng, source]`, and the source must be published by the school or its city: campus map data, the calendar's places, the school's own event listings, or the city's official building footprints. Coordinates are never geocoded. Names are matched as whole words, and the longest match wins, so `hanes art center` beats `hanes`. Add a longer guard name when a short name could mean two places. A venue that is just the school or city name is never pinned. Holiday closure notices ("Library Closed: Christmas Eve") are not events and are skipped.
+To add a school, add a `(city, IPEDS id, label, provider, host)` row to `FEEDS`. These providers work without new code: `localist` (`/api/2/events`), `livewhale` (`/live/ical/events`), `engage` (`*.campuslabs.com`), `clubs` (Engage on the school's own domain), `tribe` (WordPress Events Calendar), `trumba:<calendar>`, `25live:<calendar>`, `ics:<path>` (any public iCal file on the host), `libcal:<id>` (a public campus LibCal subscription) and `sidearm` (an athletics site's all-sports iCal; away games name another city's arena, so only home games are mapped). Schools with their own systems have adapters in `backend/universities.py`. Only events whose listing has coordinates inside the radius are mapped. When a calendar names buildings without coordinates, the event is matched against that school's own building list: `backend/venues.json` (with `VENUES` in `backend/universities.py` and `backend/nyc.py`). Each `venues.json` entry is `"name": [lat, lng, source]`, and the source must be published by the school or its city: campus map data, the calendar's places, the school's own event listings, or the city's official building footprints. Coordinates are never geocoded. Names are matched as whole words, and the longest match wins, so `hanes art center` beats `hanes`. Add a longer guard name when a short name could mean two places. A venue that is just the school or city name is never pinned. Holiday closure notices ("Library Closed: Christmas Eve") are not events and are skipped.
 
 ## Filters
 
@@ -36,6 +36,17 @@ The Actions summary reports failed calendars and New York counts. A build with n
 ### Durham and Hanover
 
 [Duke Athletics](https://goduke.com/calendar), [the Nasher Museum of Art](https://nasher.duke.edu/events/) and [Dartmouth Athletics](https://dartmouthsports.com/calendar) each have a separate feed. Only games at recognized home venues appear. The [Durham County Library](https://durhamcountylibrary.libcal.com/) and [Howe Library](https://thehowe.libcal.com/) calendars use public iCal exports with a small list of verified rooms and branches. Their events appear under **City**. A failure in a university calendar leaves these independent sources available.
+
+[Dartmouth’s central page](https://home.dartmouth.edu/events) refused automated requests. It remains a manual link. The map now reads independent [library](https://libcal.dartmouth.edu/calendar/library), [research](https://libcal.dartmouth.edu/calendar/reproducibleresearch) and [writing](https://libcal.dartmouth.edu/calendar/writing-program) calendars. These cover part of the college’s programming. No Dartmouth login is used.
+
+### Honolulu
+
+[UH Mānoa](https://www.hawaii.edu/calendar/manoa/) publishes a month index and individual calendar files. If the campus index times out, the importer checks the [system calendar](https://hawaii.edu/calendar/uh/) for explicitly labeled Mānoa sessions. If a detail request times out, the importer can still map a published room and local start time. It leaves the end time and description blank. Access restrictions never trigger this fallback. [Home games](https://hawaiiathletics.com/calendar) refresh separately.
+
+### Student organizations and community meals
+
+- The public events boards for Purdue, Vanderbilt, Kansas, Georgia, UAB, Oregon, Drexel, Tulane, UCF, Auburn and UNCW include organizer food tags. The map uses approved public listings and skips long-running applications and drives. School-specific venue names are checked against the [building table](backend/venues.json) when a listing has no coordinates.
+- [Chicago](https://iskconchicago.com/sunday-feast/) and [Minneapolis](https://iskconminnesota.org/) list free vegetarian meals as part of Sunday programs. Their times indicate when activities start. [Dallas](https://www.iskcondallas.org/sunday) lists separate dinner hours and a paid restaurant. Only the free dinner is mapped. The importer checks the published terms and venue before listing each series.
 
 ### Pittsburgh, Boston and Berkeley
 
