@@ -39,10 +39,12 @@ STRUCTURED_DATA = SoupStrainer("script", type="application/ld+json")
 # a login request, or the creation of a map pin.
 CHANNELS = {
     "Pitt": [
+        ("Chabad at Pitt · Student Shabbat meals", "https://www.chabadatpitt.org/shabbat"),
         ("Pitt Program Council", "https://ppc.pitt.edu/"),
         ("Instagram · @wedopittevents", "https://www.instagram.com/wedopittevents/"),
     ],
     "CMU": [
+        ("Hillel JUC · Student Shabbat dinner", "https://hilleljuc.org/shabbat-holidays/shabbat-at-hillel/"),
         ("CMU Libraries", "https://www.library.cmu.edu/events"),
         ("Instagram · @lifeatcmu", "https://www.instagram.com/lifeatcmu/"),
         ("Instagram · @cmulibraries", "https://www.instagram.com/cmulibraries/"),

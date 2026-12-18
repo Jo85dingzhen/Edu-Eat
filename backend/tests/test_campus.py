@@ -43,7 +43,7 @@ class CampusTest(unittest.TestCase):
         # Foods are read only from sentences that offer food.
         self.assertEqual(campus.menu("Club meeting", "Free coffee. We will discuss pizza history."),
                          (["coffee"], []))
-        self.assertEqual(campus.menu("Social", "Enjoy hot chocolate and free chocolates!")[0], ["candy", "coffee"])
+        self.assertEqual(campus.menu("Social", "Enjoy hot chocolate and free chocolates!")[0], ["candy", "cocoa"])
         self.assertEqual(campus.menu("Talk", "Lunch will be provided.")[0], ["meal"])
         self.assertEqual(campus.menu("Pizza night", "Free pizza and dinner.")[0], ["pizza"])
         row = campus.event("CMU", "Social", "Wean Hall", None, datetime(2027, 1, 4, 12), None,

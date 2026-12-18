@@ -20,12 +20,13 @@ from dateutil.rrule import rrulestr
 from icalendar import Calendar
 
 if __package__:
-    from . import civic, community, nyc, universities
+    from . import civic, community, nyc, programs, universities
     from .regions import DIRECTORY, FEEDS, REGIONS, zone
 else:
     import civic
     import community
     import nyc
+    import programs
     import universities
     from regions import DIRECTORY, FEEDS, REGIONS, zone
 
@@ -236,15 +237,17 @@ FOOD = (r"(?:food|groceries|meals?|pizzas?|lunch|dinner|breakfast|bagels?|snacks
         r"|burgers?|wings|bbq|barbecue|cupcakes?|cakes?|desserts?|treats|popcorn|candy|fruit|smoothies|sushi|dumplings"
         r"|ramen|noodles|soup|chili|pancakes|waffles|hot dogs|nachos|burritos|muffins|brownies|cider|cocoa|s'?mores"
         r"|chocolates?|matcha|lattes?|patt(?:y|ies)|food samples?)\b")
+FOOD_MODIFIERS = r"(?:(?:hot|light|fresh|boxed|continental|vegetarian|holiday|community)\s+){0,2}"
 # "Gluten-free" and similar describe the menu, not the price.
 DIETARY_FREE = re.compile(r"\b(?:gluten|dairy|nut|peanut|tree nut|sugar|allergen|lactose|egg|soy|meat|alcohol)[ -]free\b")
 
 
-def food_label(description):
+def food_label(description, *, tagged=False):
     """Admission and food are different. Keep ambiguous offers out of Free food."""
     s = DIETARY_FREE.sub(" ", description.lower().replace("–", "-").replace("’", "\x27"))
     if re.search(
         r"\b(?:no|without|not|isn't|aren't)\s+(?:(?:free|complimentary)\s+)?"
+        + FOOD_MODIFIERS
         + FOOD
         + r"|\b(?:not free|for (?:purchase|sale)|free food (?:is )?not|not providing|not provide|no food|not included|purchase required|bring your own|while paying|with (?:paid |museum )?admission|buy one|free of)\b"
         r"|\bwith (?:a |an |the |any |your )?(?:purchase|paid order|drink purchase|ticket purchase)\b"
@@ -253,12 +256,13 @@ def food_label(description):
         s,
     ):
         return ""
-    if re.search(
-        r"\b(?:free|complimentary)\s+(?:(?:hot|light|fresh|boxed|continental|vegetarian)\s+)?"
+    if tagged or re.search(
+        r"\b(?:free|complimentary)\s+"
+        + FOOD_MODIFIERS
         + FOOD
         + r"|\b"
         + FOOD
-        + r"\s+(?:(?:will be|is|are|provided|served|available)\s+){1,3}(?:free|complimentary|at no cost|for free)\b",
+        + r"\s+(?:(?:will be|is|are|provided|served|available)\s+){1,3}(?:free|complimentary|at no (?:cost|charge)|for free)\b",
         s,
     ):
         return "Free food"
@@ -302,8 +306,11 @@ FOOD_ITEMS = (
     ("samples", r"food samples?"),
     ("patties", r"patt(?:y|ies)"),
     ("matcha", r"matcha"),
-    ("coffee", r"coffee|espresso|lattes?|tea|hot chocolate|cocoa|cider"),
-    ("drinks", r"drinks|beverages|sodas?|lemonade|juice|refreshments"),
+    ("coffee", r"coffee|espresso|lattes?|tea"),
+    ("cocoa", r"hot chocolate|cocoa"),
+    ("cider", r"cider"),
+    ("refreshments", r"refreshments"),
+    ("drinks", r"drinks|beverages|sodas?|lemonade|juice"),
     ("meal", r"lunch|dinner|meals?|food|catered|catering|buffet|potluck|feast"),
 )
 DIETS = (
@@ -440,7 +447,7 @@ def event(
     category = kind(title)
     if campus == "City" and category == "Campus":
         category = "City"
-    food = "Free food" if free_food else food_label(title + ". " + summary)
+    food = food_label(title + ". " + summary, tagged=free_food)
     note = ""
     if food:
         for sentence in re.split(r"(?<=[.!?])\s+", summary):
@@ -516,13 +523,25 @@ def localist(base, campus, region):
                     e.get("photo_url"),
                     instance.get("all_day"),
                     region,
+                    free_food=any(text(tag).casefold() == "free food" for tag in e.get("tags") or []),
                 )
         if not payload.get("page", {}).get("next_page"):
             break
 
 
 def pitt():
-    return localist("https://calendar.pitt.edu", "Pitt", "pittsburgh")
+    for row in localist("https://calendar.pitt.edu", "Pitt", "pittsburgh"):
+        # The 2026 calendar description says 2025. Pittwire and community.pitt.edu/2026CDAP
+        # confirm the actual day, free meal and seating cutoff. Keep Localist cancellation checks.
+        if (row and row["url"] == "https://calendar.pitt.edu/event/2026-christmas-day-at-pitt"
+                and row["start"] == "2026-12-25T10:30:00-05:00" and row["end"] == "2026-12-25T14:30:00-05:00"
+                and row["venue"] == "Litchfield Towers, The Eatery" and "Dec. 25, 2025" in row["summary"]
+                and row["food"] == "Food provided"):
+            note = "Free hot holiday meal for all guests. No registration required."
+            row.update(url="https://www.pittwire.pitt.edu/features-articles/2026/12/10/christmas-day-community-meal-gifts",
+                       food="Free food", foodNote=note, summary=note + " Enter at 3990 Fifth Ave. "
+                       "Arrive before 1:30 pm for seating. Takeout only from 1:30 to 2:30 pm.")
+        yield row
 
 
 def complete(data):
@@ -588,6 +607,7 @@ def calendar_events(source, campus, today, region="pittsburgh", link=None, *, li
             image,
             not isinstance(start, datetime),
             region,
+            free_food=any(tag.strip().casefold() == "free food" for tag in re.split(r"[,|]", categories(e))),
         )
 
 
@@ -917,15 +937,19 @@ SOURCE_CAMPUS["Nasher Museum of Art"] = "Duke"
 SOURCES["NYU Engage"] = engage_source("https://engage.nyu.edu", "NYU", "new-york")
 
 
-def nyc_source(home, campus, adapter):
+def program_source(home, campus, adapter, region="new-york"):
     def load(today):
         for row in adapter(get, today, DAYS):
-            yield event(campus, region="new-york", **row)
-    return home, load, "new-york"
+            yield event(campus, region=region, **row)
+    return home, load, region
 
 
-SOURCES["Barnard Center for Research on Women"] = nyc_source(nyc.BCRW, "Barnard", nyc.barnard)
-SOURCES["The Museum at FIT"] = nyc_source(nyc.FIT, "FIT", nyc.exhibitions)
+SOURCES["CMU Residential Education"] = program_source(programs.CMU_BREAK, "CMU", programs.cmu_break, "pittsburgh")
+SOURCE_CAMPUS["CMU Residential Education"] = "CMU"
+
+
+SOURCES["Barnard Center for Research on Women"] = program_source(nyc.BCRW, "Barnard", nyc.barnard)
+SOURCES["The Museum at FIT"] = program_source(nyc.FIT, "FIT", nyc.exhibitions)
 SOURCE_CAMPUS.update({"Barnard Center for Research on Women": "Barnard", "The Museum at FIT": "FIT"})
 
 
@@ -944,11 +968,20 @@ def libcal_source(region, host, cid, locate_room):
 
 
 CITY_SOURCES = {
-    "NYC for FREE · Food and drink": nyc_source(nyc.FREE_NYC, "City", nyc.popups),
-    "ISKCON · 26 Second Avenue": nyc_source(nyc.KIRTAN, "City", nyc.saturday_program),
+    "Hillel JUC · Student dinners": program_source(programs.HILLEL, "City", programs.hillel, "pittsburgh"),
+    "ISKCON Boston": program_source(programs.BOSTON, "City", programs.boston, "boston"),
+    "ISKCON Berkeley": program_source(programs.BERKELEY, "City", programs.berkeley, "bay-area"),
+    "Carnegie Library of Pittsburgh · Food events": (
+        "https://www.carnegielibrary.org/events/",
+        lambda today: (row for row in tribe("https://www.carnegielibrary.org", "City", today, "pittsburgh")
+                       if row and row["food"]),
+        "pittsburgh",
+    ),
+    "NYC for FREE · Food and drink": program_source(nyc.FREE_NYC, "City", nyc.popups),
+    "ISKCON · 26 Second Avenue": program_source(nyc.KIRTAN, "City", nyc.saturday_program),
     "Howe Library": libcal_source("hanover", "thehowe", 16063, civic.howe_room),
     "Durham County Library": libcal_source("durham", "durhamcountylibrary", 14288, civic.durham_room),
-    "Columbia Arts · Off Campus": nyc_source(nyc.ARTS, "City", nyc.arts),
+    "Columbia Arts · Off Campus": program_source(nyc.ARTS, "City", nyc.arts),
     "Carnegie Museum of Natural History": (
         "https://carnegiemnh.org/events/",
         lambda today: museum(),

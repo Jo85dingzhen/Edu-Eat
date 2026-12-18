@@ -37,6 +37,14 @@ The Actions summary reports failed calendars and New York counts. A build with n
 
 [Duke Athletics](https://goduke.com/calendar), [the Nasher Museum of Art](https://nasher.duke.edu/events/) and [Dartmouth Athletics](https://dartmouthsports.com/calendar) each have a separate feed. Only games at recognized home venues appear. The [Durham County Library](https://durhamcountylibrary.libcal.com/) and [Howe Library](https://thehowe.libcal.com/) calendars use public iCal exports with a small list of verified rooms and branches. Their events appear under **City**. A failure in a university calendar leaves these independent sources available.
 
+### Pittsburgh, Boston and Berkeley
+
+- [Carnegie Library of Pittsburgh](https://www.carnegielibrary.org/events/) contributes programs with food at branches within 8 km of a campus. [CMU Residential Education](https://www.cmu.edu/housing/residential-experience/winter-break-resources.html) lists winter break activities at Morewood Gardens. A mention of hot chocolate alone does not establish that it is free.
+- [Pittwire](https://www.pittwire.pitt.edu/features-articles/2026/12/10/christmas-day-community-meal-gifts) and the [organizer](https://www.community.pitt.edu/2026CDAP) confirm the free 2026 Christmas meal. A correction applies only to the matching live Pitt calendar session with the old year in its description.
+- [Hillel JUC](https://hilleljuc.org/shabbat-holidays/shabbat-at-hillel/) lists Friday Shabbat dinners for students. The spring 2027 window uses teaching weeks in the [Pitt](https://www.registrar.pitt.edu/sites/default/files/assets/PDF/2026-2027_Extended_Calendar.pdf) and [CMU](https://www.cmu.edu/hub/calendar/docs/2627-academic-calendar.pdf) calendars. Verify later terms before extending it. Pantries and meal assistance have separate links under **Public calendars**.
+- [Boston’s service schedule](https://iskconboston.org/schedules/weekly) gives dinner times. The [meal policy](https://iskconboston.org/free-food) confirms the price. [Berkeley’s Sunday program](https://iskconberkeley.us/sunday-feast/) includes a vegetarian meal after the talk. Map times show when each program starts. Check the organizer before traveling on a holiday.
+- [programs.py](backend/programs.py) rechecks weekly offers and times against public pages. Street markers use approximate US Census address positions. Morewood Gardens uses the [building location](https://mapcarta.com/25024990). Localist and iCalendar feeds nationwide can supply an explicit **Free Food** tag. Free admission alone does not qualify.
+
 ### New York
 
 - [NYC for FREE](https://www.nycforfree.co/events) lists pop-ups. EduEat checks dated food and drink offers for explicit giveaways, street addresses, coordinates and pickup times. It skips purchase requirements and repost promotions. Check the original terms before going, especially for limited quantities.

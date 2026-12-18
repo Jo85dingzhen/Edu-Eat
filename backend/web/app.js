@@ -162,6 +162,9 @@ const foodInfo = {
   patties: ['Patties', 'utensils', []],
   matcha: ['Matcha', 'coffee', []],
   coffee: ['Coffee & tea', 'coffee', []],
+  cocoa: ['Hot chocolate', 'coffee', []],
+  cider: ['Cider', 'cup-soda', []],
+  refreshments: ['Refreshments', 'utensils', []],
   drinks: ['Drinks', 'cup-soda', []],
   meal: ['Meal', 'utensils', []],
 };
@@ -472,6 +475,7 @@ function save(id) {
 $('#feed').onclick = (e) => {
   const item = e.target.closest('button');
   if (!item) return;
+  if (item.hasAttribute('data-all-free')) return selectCampus('all');
   if (item.hasAttribute('data-sources')) return $('#status').click();
   if (item.hasAttribute('data-guide')) {
     panel('Campus guide', guideHTML());
@@ -517,7 +521,7 @@ $('#includeCity').onclick = () => {
   writeSelection();
   filtered();
 };
-function matches(e) {
+function matchesFilters(e) {
   const day = ['today', 'now'].includes(state.date)
     ? data.today
     : state.date === 'tomorrow'
@@ -536,7 +540,6 @@ function matches(e) {
   )
     return false;
   if (state.saved && !saved.has(e.id)) return false;
-  if (!inScope(e)) return false;
   if (state.interest !== 'all' && !(e.tags || []).includes(state.interest)) return false;
   if (state.food === 'free' && e.food !== 'Free food') return false;
   if (state.food === 'provided' && !e.food) return false;
@@ -583,7 +586,7 @@ function render(recenter = true) {
     return;
   }
   results = data.events
-    .filter(matches)
+    .filter((e) => inScope(e) && matchesFilters(e))
     .sort((a, b) => tones.indexOf(foodTone(a)) - tones.indexOf(foodTone(b)) ||
       Number(a.campus === 'City') - Number(b.campus === 'City') ||
       Number(a.start.slice(0, 10) < data.today) - Number(b.start.slice(0, 10) < data.today) || Date.parse(a.start) - Date.parse(b.start));
@@ -608,9 +611,13 @@ function render(recenter = true) {
           : state.saved
             ? 'No matching saved events'
             : 'No matching events';
+  const expandFree = !results.length && state.food === 'free' && state.place !== 'all' &&
+    !region.school && data.events.some(matchesFilters);
   const msg = loading
     ? 'Looking for events with public locations.'
-    : unavailable
+    : expandFree
+      ? 'Other locations in this city have free food matching your filters.'
+      : unavailable
       ? 'Try refreshing in a minute.'
       : state.place !== 'all' && !data.events.some(inScope)
         ? state.place === 'City' ? 'Check the public city calendars or try all events.'
@@ -625,7 +632,8 @@ function render(recenter = true) {
             : 'Try another day, or turn off a filter.';
   const actions = loading
     ? ''
-    : '<button data-sources>Public calendars</button>' + (filtered || state.saved || state.date !== 'all' ? '<button data-clear>Show all events</button>' : '') +
+    : (expandFree ? '<button data-all-free>See free food across the city</button>' : '') +
+      '<button data-sources>Public calendars</button>' + (filtered || state.saved || state.date !== 'all' ? '<button data-clear>Show all events</button>' : '') +
       (!data.events.length || !filtered ? '<button data-cities>Choose a city or school</button>' : '');
   const visible = [];
   const repeats = new Set();
@@ -860,6 +868,12 @@ function sourcePanel() {
     ${region.id === 'new-york' ? section('Community meals for people in need', [
       '<div class="line"><a href="https://www.bowery.org/get-help/" target="_blank" rel="noopener noreferrer">The Bowery Mission</a><small>227 Bowery · Daily meals</small></div>',
       '<div class="line"><a href="https://www.freefoodharlem.org/" target="_blank" rel="noopener noreferrer">Free Food Harlem</a><small>39 W 119th St · Check holiday hours</small></div>',
+    ]) : ''}
+    ${region.id === 'pittsburgh' ? section('Food support · Check hours and eligibility', [
+      '<div class="line"><a href="https://www.studentaffairs.pitt.edu/care-and-resources/pitt-pantry" target="_blank" rel="noopener noreferrer">Pitt Pantry</a><small>Pitt</small></div>',
+      '<div class="line"><a href="https://www.cmu.edu/student-affairs/resources/cmu-pantry/" target="_blank" rel="noopener noreferrer">CMU Pantry</a><small>CMU students</small></div>',
+      '<div class="line"><a href="https://www.fumcpittsburgh.org/missions" target="_blank" rel="noopener noreferrer">First Food &amp; Friends</a><small>Shadyside · Saturday lunch</small></div>',
+      '<div class="line"><a href="https://steelcitytable.org/" target="_blank" rel="noopener noreferrer">Steel City Table</a><small>South Side · Tue and Thu dinner</small></div>',
     ]) : ''}
     ${section('More from organizers', channels)}
     ${channels.length ? '<p>Social links open separately. EduEat doesn’t import Instagram posts.</p>' : ''}
