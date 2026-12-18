@@ -235,7 +235,7 @@ FOOD = (r"(?:food|groceries|meals?|pizzas?|lunch|dinner|breakfast|bagels?|snacks
         r"|refreshments|sandwiches|ice cream|brunch|drinks|tacos|tea|pastries|hot chocolate|beverages|boba|bubble tea"
         r"|burgers?|wings|bbq|barbecue|cupcakes?|cakes?|desserts?|treats|popcorn|candy|fruit|smoothies|sushi|dumplings"
         r"|ramen|noodles|soup|chili|pancakes|waffles|hot dogs|nachos|burritos|muffins|brownies|cider|cocoa|s'?mores"
-        r"|chocolates?)\b")
+        r"|chocolates?|matcha|lattes?|patt(?:y|ies)|food samples?)\b")
 # "Gluten-free" and similar describe the menu, not the price.
 DIETARY_FREE = re.compile(r"\b(?:gluten|dairy|nut|peanut|tree nut|sugar|allergen|lactose|egg|soy|meat|alcohol)[ -]free\b")
 
@@ -247,12 +247,14 @@ def food_label(description):
         r"\b(?:no|without|not|isn't|aren't)\s+(?:(?:free|complimentary)\s+)?"
         + FOOD
         + r"|\b(?:not free|for (?:purchase|sale)|free food (?:is )?not|not providing|not provide|no food|not included|purchase required|bring your own|while paying|with (?:paid |museum )?admission|buy one|free of)\b"
+        r"|\bwith (?:a |an |the |any |your )?(?:purchase|paid order|drink purchase|ticket purchase)\b"
+        r"|\b(?:when|after) you (?:buy|order|purchase|spend)\b"
         r"|\b" + FOOD + r".{0,20}\b(?:not|won't|isn't|aren't)\b|\$[1-9]",
         s,
     ):
         return ""
     if re.search(
-        r"\b(?:free|complimentary)\s+(?:(?:hot|light|fresh|boxed|continental)\s+)?"
+        r"\b(?:free|complimentary)\s+(?:(?:hot|light|fresh|boxed|continental|vegetarian)\s+)?"
         + FOOD
         + r"|\b"
         + FOOD
@@ -297,6 +299,9 @@ FOOD_ITEMS = (
     ("fruit", r"fruits?|smoothies?"),
     ("snacks", r"snacks?|chips"),
     ("boba", r"boba|bubble tea|milk tea"),
+    ("samples", r"food samples?"),
+    ("patties", r"patt(?:y|ies)"),
+    ("matcha", r"matcha"),
     ("coffee", r"coffee|espresso|lattes?|tea|hot chocolate|cocoa|cider"),
     ("drinks", r"drinks|beverages|sodas?|lemonade|juice|refreshments"),
     ("meal", r"lunch|dinner|meals?|food|catered|catering|buffet|potluck|feast"),
@@ -449,7 +454,9 @@ def event(
                 break
         if free_food and not note:
             note = "The organizer lists free food as a perk."
-    foods, diets = menu(title, summary, free_food) if food else ([], [])
+    # A shop's name can mention a different item than the actual giveaway.
+    offer_title = "" if link.startswith(nyc.FREE_NYC + "/") else title
+    foods, diets = menu(offer_title, summary, free_food) if food else ([], [])
     return {
         "id": hashlib.sha256(key.encode()).hexdigest()[:16],
         "campus": campus,
@@ -537,7 +544,7 @@ def categories(e):
 NOTICES = re.compile(r"\bdisruptions and outages\b", re.I)
 
 
-def calendar_events(source, campus, today, region="pittsburgh", link=None):
+def calendar_events(source, campus, today, region="pittsburgh", link=None, *, library=None):
     """link(e): the event page, for feeds that leave URL out (Communico)."""
     for e in Calendar.from_ical(complete(get(source))).walk("VEVENT"):
         if (str(e.get("status", "")).upper() in {"CANCELED", "CANCELLED"}
@@ -561,11 +568,17 @@ def calendar_events(source, campus, today, region="pittsburgh", link=None):
         image = e.get("X-LIVEWHALE-IMAGE") or e.get("ATTACH")
         if isinstance(image, list):
             image = image[0]
+        # Communico writes "Branch - Room", or "Branch -" when no room is set.
+        place = re.sub(r"\s+-\s*$", "", str(e.get("location") or ""))
+        if library:
+            site = library(place)
+            if not site:
+                continue
+            place, coords = site
         yield event(
             campus,
             e.get("summary"),
-            # Communico writes "Branch - Room", or "Branch -" when no room is set.
-            re.sub(r"\s+-\s*$", "", str(e.get("location") or "")),
+            place,
             coords,
             start,
             end,
@@ -899,6 +912,8 @@ for region_id, _, school, provider, host in FEEDS:
     SOURCE_CAMPUS[name] = school
 
 SOURCES["Columbia Irving Medical Center"] = (nyc.MED, lambda today: columbia(today, True), "new-york")
+SOURCES["Nasher Museum of Art"] = public_feed("nasher.duke.edu", "tribe", "Duke", "durham")
+SOURCE_CAMPUS["Nasher Museum of Art"] = "Duke"
 SOURCES["NYU Engage"] = engage_source("https://engage.nyu.edu", "NYU", "new-york")
 
 
@@ -922,7 +937,17 @@ def library_source(metro, site, audiences):
     return f"https://{site}.bibliocommons.com/v2/events", load, metro
 
 
+def libcal_source(region, host, cid, locate_room):
+    base = f"https://{host}.libcal.com/"
+    feed = base + f"ical_subscribe.php?src=p&cid={cid}"
+    return base, lambda today: calendar_events(feed, "City", today, region, library=locate_room), region
+
+
 CITY_SOURCES = {
+    "NYC for FREE · Food and drink": nyc_source(nyc.FREE_NYC, "City", nyc.popups),
+    "ISKCON · 26 Second Avenue": nyc_source(nyc.KIRTAN, "City", nyc.saturday_program),
+    "Howe Library": libcal_source("hanover", "thehowe", 16063, civic.howe_room),
+    "Durham County Library": libcal_source("durham", "durhamcountylibrary", 14288, civic.durham_room),
     "Columbia Arts · Off Campus": nyc_source(nyc.ARTS, "City", nyc.arts),
     "Carnegie Museum of Natural History": (
         "https://carnegiemnh.org/events/",

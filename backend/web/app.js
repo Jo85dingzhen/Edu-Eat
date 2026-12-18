@@ -158,6 +158,9 @@ const foodInfo = {
   fruit: ['Fruit', 'apple', []],
   snacks: ['Snacks', 'popcorn', []],
   boba: ['Boba', 'cup-soda', ['milk']],
+  samples: ['Food samples', 'utensils', []],
+  patties: ['Patties', 'utensils', []],
+  matcha: ['Matcha', 'coffee', []],
   coffee: ['Coffee & tea', 'coffee', []],
   drinks: ['Drinks', 'cup-soda', []],
   meal: ['Meal', 'utensils', []],
@@ -668,6 +671,7 @@ $('#food').onclick = (e) => {
   const food = e.target.closest('[data-food]')?.dataset.food;
   if (!food) return;
   state.food = state.food === food ? 'all' : food;
+  writeSelection();
   filtered();
 };
 const topics = {
@@ -698,6 +702,7 @@ function writeSelection() {
     if (state.place !== 'all') params.set('campus', state.place);
   }
   if (state.includeCity) params.set('nearby', '1');
+  if (state.food === 'free') params.set('food', 'free');
   history.replaceState(null, '', '?' + params);
 }
 
@@ -771,6 +776,7 @@ $('#saved').onclick = () => {
   if (!region || region.directoryOnly) return;
   const savedOnly = !state.saved;
   Object.assign(state, { food: 'all', interest: 'all', date: 'all', q: '', saved: savedOnly });
+  writeSelection();
   $('#eventSearch').value = '';
   if (mobile()) setLayout('list');
   render();
@@ -851,6 +857,10 @@ function sourcePanel() {
   return `<p><b>${esc(scope)}</b> · ${zoneAbbr}<br>${updateText}${range}</p>
     ${section(region.calendarId ? 'Nearby campus calendars' : 'Campus calendars', group(false))}
     ${section('City calendars', group(true))}
+    ${region.id === 'new-york' ? section('Community meals for people in need', [
+      '<div class="line"><a href="https://www.bowery.org/get-help/" target="_blank" rel="noopener noreferrer">The Bowery Mission</a><small>227 Bowery · Daily meals</small></div>',
+      '<div class="line"><a href="https://www.freefoodharlem.org/" target="_blank" rel="noopener noreferrer">Free Food Harlem</a><small>39 W 119th St · Check holiday hours</small></div>',
+    ]) : ''}
     ${section('More from organizers', channels)}
     ${channels.length ? '<p>Social links open separately. EduEat doesn’t import Instagram posts.</p>' : ''}
     <p>Counts include upcoming sessions with public locations, before date and topic filters. Check the organizer’s page for entry, registration and food details.</p>`;
@@ -1245,11 +1255,12 @@ async function boot() {
   try {
     last = localStorage.getItem('edu-region');
   } catch {}
+  const goal = params.get('food') === 'free' ? 'free' : 'all';
   const school = Number(params.get('school'));
-  if (directory.byId.has(school)) return openSchool(school, 'all', params.get('campus'));
+  if (directory.byId.has(school)) return openSchool(school, goal, params.get('campus'));
   const requested = regions.find((r) => r.id === params.get('city'));
   const known = requested || regions.find((r) => r.id === last);
-  if (known) setRegion(known.id, requested ? params.get('campus') : 'all', 'all', requested && params.get('nearby') === '1');
+  if (known) setRegion(known.id, requested ? params.get('campus') : 'all', goal, requested && params.get('nearby') === '1');
   else welcome();
 }
 $('#reload').onclick = () => (region ? update(true) : boot());

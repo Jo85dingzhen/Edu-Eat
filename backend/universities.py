@@ -39,6 +39,10 @@ VENUES = {
         "hilberry gateway": (42.35383, -83.06640),
     },
     "Duke": {
+        # Cameron Indoor Stadium, https://mapcarta.com/25032414
+        "cameron indoor stadium": (35.99745, -78.94227),
+        # Published venue in the Nasher Museum's Events Calendar feed.
+        "nasher museum of art": (35.9990359, -78.9290359),
         "hanes house": (36.007321, -78.934616),
         "duke chapel": (36.001664, -78.939811),
         "divinity school": (36.00188, -78.93933),
@@ -46,6 +50,10 @@ VENUES = {
     },
     # Dartmouth campus map, Dartmouth Buildings (layer 23), and the DHMC campus.
     "Dartmouth": {
+        # Venue map links at https://dartmouthsports.com/facilities
+        "leede arena": (43.7029999, -72.2828307),
+        "berry squash courts": (43.7029774, -72.2828314),
+        "thompson arena": (43.7009854, -72.2808264),
         "baker library": (43.705206, -72.288702),
         "baker 102": (43.705206, -72.288702),
         "rollins chapel": (43.704484, -72.287261),

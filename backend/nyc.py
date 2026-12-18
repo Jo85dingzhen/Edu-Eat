@@ -8,6 +8,7 @@ only within the originating school's calendar. No live address lookups.
 import re
 from datetime import datetime, timedelta
 from urllib.parse import urljoin
+from urllib.error import HTTPError
 
 from bs4 import BeautifulSoup
 
@@ -245,3 +246,124 @@ def exhibitions(get, today, days):
                        summary="Exhibition during regular gallery hours. Check the museum for special closures.")
     if not parsed:
         raise ValueError("Unrecognized exhibition dates")
+
+
+FREE_NYC = "https://www.nycforfree.co/events"
+KIRTAN = "https://krishnanyc.com/program/bhagavad-gita/"
+
+# Free entry, merchandise and discounts are common on this calendar. Require
+# an explicit edible item in the full offer, not the truncated preview.
+OFFER = re.compile(
+    r"\b(?:free|complimentary)\s+(?:hot |iced |fresh )?"
+    r"(lattes?|coffee|matcha|pizza|sandwich(?:es)?|bagels?|patt(?:y|ies)|food samples?|samples?|"
+    r"ice cream|cookies?|tacos?|burgers?|donuts?|doughnuts?|hot chocolate|bubble tea|boba)\b", re.I)
+CONDITIONAL = re.compile(
+    r"\b(?:purchas\w*|buy\w*|spend\w*|paid|members? only|members-only|repost|"
+    r"with (?:any |a |your )?(?:drink|order|ticket)|raffle|chance to win|"
+    r"sold out|cancel+ed|postponed|no free|not free|while paying|minimum order|"
+    r"gluten[- ]free|dairy[- ]free|sugar[- ]free)\b", re.I)
+
+
+def field(doc, key):
+    return content(doc, f'[event-data="{key}"]')
+
+
+def popup_sessions(doc, link, today, days):
+    pin = doc.select_one(".event-details_map[data-lat][data-long]")
+    if not pin or pin.get("data-category") not in {"Food", "Drink"} or pin.get("data-locations"):
+        return
+    title = pin.get("data-name", "").strip()
+    address = pin.get("data-address", "").strip()
+    desc = content(doc, ".event_description-rt")
+    if not re.match(r"^\d+[\w-]*\s+\S+", address) or not title or not desc:
+        return
+    terms = re.sub(r"\bno purchase (?:necessary|required)\b", "", desc, flags=re.I)
+    offer = OFFER.search(terms)
+    if (not offer or CONDITIONAL.search(title + " " + terms)
+            or re.search(r"\b(?:only for|must be|registration required|limited to members|requires? a|"
+                         r"with any|when you|after you|must follow|follow us|while ordering)\b", terms, re.I)
+            or re.search(r"\b(?:private|invitation|invite.only|sign in|hidden|undisclosed|tbd)\b",
+                         f"{address} {desc}", re.I)):
+        return
+    if field(doc, "frequency") != "One-time" or any(field(doc, k) for k in
+            ("occurrences", "continuous-hours", "continuous-hours-json")):
+        return
+    first = datetime.strptime(field(doc, "start-date"), "%B %d, %Y").date()
+    last = datetime.strptime(field(doc, "end-date"), "%B %d, %Y").date() if field(doc, "end-date") else first
+    if last != first and (last != first + timedelta(days=1) or not re.search(
+            r"\beach day\b|\bboth days\b|" + first.strftime("%A") + r".{0,26}\band " + last.strftime("%A"), desc, re.I)):
+        return
+    opening = datetime.strptime(field(doc, "start-time"), "%I:%M %p").time()
+    closing = datetime.strptime(field(doc, "end-time"), "%I:%M %p").time()
+    if closing <= opening:
+        return
+    # Keep quantity limits, even when the headline only mentions a celebration.
+    item = offer.group(1).lower()
+    if item in {"samples", "sample"} and pin["data-category"] != "Food":
+        return
+    limit = re.search(r"\bfirst ([\d,]+) (?:customers|people|guests|attendees|visitors)\b", desc, re.I)
+    if limit and re.search(r"\b(?:gift|merch)\b", desc[offer.end():limit.start()], re.I):
+        limit = None
+    note = "Free food samples" if item in {"samples", "sample"} else f"Free {item}"
+    if limit:
+        note += f" for the first {limit[1]} people"
+        title += f" · First {limit[1]}"
+    note += ". While supplies last. Check the listing for pickup details."
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        if today <= day < today + timedelta(days=days):
+            yield dict(title=title, place=address, coords=(pin["data-lat"], pin["data-long"]),
+                       start=datetime.combine(day, opening), end=datetime.combine(day, closing),
+                       link=link, summary=note)
+
+
+def popups(get, today, days):
+    """Read a bounded number of linked, public event pages on the same host."""
+    doc = BeautifulSoup(get(FREE_NYC).decode("utf-8"), "html.parser")
+    cards = doc.select("a.events_list-card[href]")
+    if not cards:
+        raise ValueError("Unrecognized NYC for FREE calendar")
+    links = []
+    for card in cards:
+        if content(card, ".events_list-category") not in {"Food", "Drink"}:
+            continue
+        if not re.fullmatch(r"/events/[a-z0-9-]+", card["href"]):
+            continue
+        start = datetime.strptime(field(card, "start-date"), "%B %d, %Y").date()
+        if today - timedelta(days=1) <= start < today + timedelta(days=days):
+            links.append(urljoin(FREE_NYC, card["href"]))
+    parsed = 0
+    for link in list(dict.fromkeys(links))[:16]:
+        try:
+            raw = get(link)
+        except HTTPError as error:
+            if error.code in (404, 410):
+                continue
+            raise
+        page = BeautifulSoup(raw.decode("utf-8"), "html.parser")
+        try:
+            rows = list(popup_sessions(page, link, today, days))
+        except ValueError:
+            continue  # Skip one malformed date, never suppress a restricted feed.
+        parsed += 1
+        yield from rows
+    if links and not parsed:
+        raise ValueError("NYC food offer details unavailable")
+
+
+def saturday_program(get, today, days):
+    """Show the whole public program. The free meal follows the discussion."""
+    doc = BeautifulSoup(get(KIRTAN).decode("utf-8"), "html.parser")
+    listing = " ".join(doc.get_text(" ", strip=True).lower().replace("–", "-").split())
+    if not all(s in listing for s in ("every saturday, in-person, 5:30-7:50pm",
+                                      "26 second avenue", "followed by a free vegetarian feast")):
+        raise ValueError("Saturday program changed")
+    if re.search(r"\b(cancel+ed|postponed|on hiatus|no program|except|suspended)\b", listing):
+        return
+    for offset in range((5 - today.weekday()) % 7, days, 7):
+        day = today + timedelta(days=offset)
+        start = datetime(day.year, day.month, day.day, 17, 30)
+        yield dict(title="Bhagavad-Gita discussion and kirtan", place="ISKCON, 26 Second Avenue, New York",
+                   coords=(40.724472, -73.990367), start=start, end=start.replace(hour=19, minute=50),
+                   link=KIRTAN, summary="Free vegetarian meal after the Saturday chanting and discussion program. "
+                   "The organizer asks visitors to arrive for the start of the program.")

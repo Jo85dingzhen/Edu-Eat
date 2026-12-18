@@ -284,3 +284,24 @@ def broad(fetch):
             continue
         yield dict(title=title.get_text(" ", strip=True), place="The Broad, 221 S Grand Ave",
                    coords=(34.05446, -118.2506), start=start, end=end, link="https://www.thebroad.org" + item["href"])
+
+
+def howe_room(place):
+    """Only rooms at 13 South St. Off-site events can share this calendar."""
+    # https://thehowe.org/library-information/contact-us/ and the 13 South St map pin.
+    if place in {"Mayer Room", "Murray Room", "Aldrich Room", "Main Floor New Books Area"}:
+        return f"Howe Library, {place}", (43.6996601, -72.2869443)
+
+
+def durham_room(place):
+    """The library calendar also includes branches outside the Duke catchment."""
+    # Durham County Library, 300 N. Roxboro St and 3605 Shannon Rd.
+    branches = {
+        "Main Library (300 N. Roxboro St)": (35.994913, -78.896529),
+        "Southwest Regional Library (3605 Shannon Rd)": (35.958928, -78.954321),
+    }
+    if re.search(r"\b(?:online|virtual|zoom)\b", place, re.I):
+        return
+    for name, point in branches.items():
+        if place == name or place.endswith(", " + name):
+            return place, point

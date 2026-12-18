@@ -33,7 +33,14 @@ A temporary network failure gets a retry. If a public calendar stays unavailable
 
 The Actions summary reports failed calendars and New York counts. A build with no sessions or more than 20% of its calendars failing stops before upload. The last deployment remains available. To recover after a service outage, run **Deploy map to GitHub Pages** from [Actions](https://github.com/Jo85dingzhen/Edu-Eat/actions/workflows/pages.yml), then check the report timestamp and failed calendar names.
 
+### Durham and Hanover
+
+[Duke Athletics](https://goduke.com/calendar), [the Nasher Museum of Art](https://nasher.duke.edu/events/) and [Dartmouth Athletics](https://dartmouthsports.com/calendar) each have a separate feed. Only games at recognized home venues appear. The [Durham County Library](https://durhamcountylibrary.libcal.com/) and [Howe Library](https://thehowe.libcal.com/) calendars use public iCal exports with a small list of verified rooms and branches. Their events appear under **City**. A failure in a university calendar leaves these independent sources available.
+
 ### New York
+
+- [NYC for FREE](https://www.nycforfree.co/events) lists pop-ups. EduEat checks dated food and drink offers for explicit giveaways, street addresses, coordinates and pickup times. It skips purchase requirements and repost promotions. Check the original terms before going, especially for limited quantities.
+- [ISKCON at 26 Second Avenue](https://krishnanyc.com/program/bhagavad-gita/) advertises a vegetarian meal after its Saturday program. The listed time is the start of the program. The **Public calendars** panel also links to [The Bowery Mission](https://www.bowery.org/get-help/) and [Free Food Harlem](https://www.freefoodharlem.org/) for people seeking meal assistance. These services are kept separate from campus events.
 
 - [NYU Engage](https://engage.nyu.edu/events) and [NarwhalNation](https://narwhalnation.newschool.edu/events) expose public student events and organizer food tags. NYU's own club listing takes priority over a duplicate university calendar entry.
 - [Columbia Athletics](https://gocolumbialions.com/calendar), [BMCC Athletics](https://bmccathletics.com/calendar) and the [Barnard Center for Research on Women](https://bcrw.barnard.edu/events/) contribute sessions with known venues. [Columbia Arts](https://artsinitiative.columbia.edu/events/) off-campus picks appear under **City**.
