@@ -102,13 +102,8 @@ class CalendarCache:
                     if item["allDay"] and item["url"].startswith("https://engage.nyu.edu/event/"):
                         days.setdefault(item["url"], set()).add(item["start"][:10])
                 original.update(link for link, dates in days.items() if len(dates) > 3)
-            # When both NYU calendars publish a session, keep Engage's organizer
-            # and food perks. A fresh copy always wins over a cached one.
-            def priority(pair):
-                name, state = pair
-                return state["error"], name != "NYU Engage"
-
-            for name, state in sorted(self.state.items(), key=priority):
+            candidates = []
+            for name, state in self.state.items():
                 if region and self.region(name) != region:
                     continue
                 updated = state["updated"]
@@ -132,16 +127,21 @@ class CalendarCache:
                     start = datetime.fromisoformat(item["start"]).astimezone(tz)
                     if stop <= now or start.date() >= last:
                         continue
-                    # NYU Engage and NYU Events can syndicate the same session
-                    # with a few metres' difference in reported coordinates.
-                    key = (item["campus"], item["url"], start.timestamp(), item["title"].casefold())
-                    listing = (item["campus"], item["title"].casefold(), item["venue"].casefold(),
-                               item["start"], item["end"])
-                    if key in sessions or listing in listings:
-                        continue
-                    sessions.add(key)
-                    listings.add(listing)
-                    events.setdefault(item["id"], item)
+                    # Student boards and campus calendars syndicate the same event with
+                    # different venue wording or URLs. Pick the fresh, food-tagged listing
+                    # before deduplicating by session, venue or stable map ID.
+                    priority = (state["error"], item.get("food") != "Free food",
+                                not item.get("food"), name != "NYU Engage", not item.get("host"))
+                    candidates.append((priority, item, start.timestamp()))
+        for _, item, timestamp in sorted(candidates, key=lambda candidate: candidate[0]):
+            key = (item["campus"], item["url"], timestamp, item["title"].casefold())
+            listing = (item["campus"], item["title"].casefold(), item["venue"].casefold(),
+                       item["start"], item["end"])
+            if key in sessions or listing in listings:
+                continue
+            sessions.add(key)
+            listings.add(listing)
+            events.setdefault(item["id"], item)
         return {
             "region": region,
             "timezone": str(tz),

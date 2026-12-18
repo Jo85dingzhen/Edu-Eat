@@ -149,6 +149,19 @@ class CalendarTest(unittest.TestCase):
         cache.state["NYU Events"].update(events=[daily])
         self.assertEqual(cache.snapshot(now, "new-york")["events"], [daily])
 
+    def test_syndicated_student_food_tag_survives_different_venue_names(self):
+        now = datetime.fromisoformat("2027-01-04T10:00:00-06:00")
+        cache = map_app.CalendarCache({name: ("https://example.org", None, "birmingham")
+                                       for name in ("UAB Events", "UAB Student Orgs")})
+        university = dict(sample(), campus="UAB", venue="Bevill Biomedical Research Building, 170")
+        club = dict(university, venue="BBRB 170", url="https://uab.campuslabs.com/engage/event/123",
+                    food="Free food", host="Student Club")
+        cache.state["UAB Events"].update(events=[university], updated=now)
+        cache.state["UAB Student Orgs"].update(events=[club], updated=now)
+        self.assertEqual(cache.snapshot(now, "birmingham")["events"], [club])
+        cache.state["UAB Student Orgs"].update(error=True)
+        self.assertEqual(cache.snapshot(now, "birmingham")["events"], [university])
+
     def test_refresh_is_per_city_and_uses_source_time(self):
         cache = map_app.CalendarCache({"east": ("", None, "pittsburgh"), "west": ("", None, "seattle")})
         stamp = datetime.fromisoformat("2027-01-04T00:30:00-05:00")
