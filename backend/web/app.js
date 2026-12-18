@@ -843,7 +843,9 @@ function sourcePanel() {
   });
   const selected = activeSchool();
   const scope = selected ? selected.name : region.school?.name || cityLabel(region);
-  const updateText = data?.static ? 'Updates about every 30 minutes.' : 'Checks every 10 minutes while open.';
+  const updateText = data?.static
+    ? 'Snapshot built ' + lastChecked(data.built) + '. Scheduled updates can run late.'
+    : 'Checks every 10 minutes while open.';
   const range = sources.some((s) => s.campus === 'City')
     ? ` City events are within ${Math.round(miles(region.cityRadiusKm || 8))} miles of ${selected || region.school ? 'this campus' : 'a listed campus'}.` : '';
   return `<p><b>${esc(scope)}</b> · ${zoneAbbr}<br>${updateText}${range}</p>
@@ -882,25 +884,33 @@ async function update(manual = false) {
     if (region.calendarId) {
       fresh.events = fresh.events.filter((e) => km(region.center, lngLat(e)) <= 8);
     }
+    if (fresh.static) {
+      fresh.built = Date.parse(fresh.now);
+      if (!Number.isFinite(fresh.built) || fresh.built < data?.built) {
+        throw new Error('Invalid or older calendar snapshot');
+      }
+    }
     const old = data;
     data = fresh;
     offline = false;
     if (data.static) {
       const now = new Date();
-      const built = Date.parse(data.now);
       data.now = now.toISOString();
       data.today = dateKey(now);
       // GitHub can run the scheduled refresh hours late, so a late snapshot stays on the map
       // and the status line calls it delayed. The build already drops a calendar that has
       // failed for a day. A snapshot over three days old means the refresh has stopped.
-      if (now - built > SNAPSHOT_LIMIT) {
-        for (const source of data.sources) {
+      const expired = new Set();
+      for (const source of data.sources) {
+        if (now - data.built > SNAPSHOT_LIMIT ||
+            (source.error && !(now - Date.parse(source.updated) <= 86400000))) {
           source.updated = null;
           source.error = true;
+          expired.add(source.name);
         }
-        data.events = [];
       }
-      data.events = data.events.filter((e) => Date.parse(e.end || e.start) > now);
+      data.events = data.events.filter((e) =>
+        !expired.has(e.source) && Date.parse(e.end || e.start) > now);
       next = 300000;
     }
     const loading = data.sources.some((s) => s.loading);

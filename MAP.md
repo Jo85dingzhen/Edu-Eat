@@ -27,7 +27,18 @@ The chip row combines a food filter with one topic. Tap a chip again to turn it 
 
 ## Live site
 
-The map is published at <https://jo85dingzhen.github.io/Edu-Eat/> by `.github/workflows/pages.yml`. GitHub Actions runs `backend/build_static.py` on every push to `main` and about every 30 minutes. It copies `backend/web` and writes `data/regions.json` plus one snapshot per city, such as `data/boston.json`. A calendar that fails keeps its last published events for up to 24 hours. The browser drops events that have ended since the snapshot was built. GitHub can start scheduled runs hours late or skip them, so the browser keeps showing a snapshot for up to three days and marks it Delayed. An older snapshot shows as unavailable. If GitHub cannot find the uploaded site when deploying, the workflow waits a minute and deploys again. GitHub pauses scheduled workflows in a repository with no activity for 60 days. Re-enable it from the Actions tab.
+[GitHub Pages](https://jo85dingzhen.github.io/Edu-Eat/) serves the files built by `backend/build_static.py`. Pushes to `main` and manual runs rebuild immediately. [The workflow](.github/workflows/pages.yml) also requests a check at minutes 07, 22, 37 and 52. A scheduled check skips the build when [the published report](https://jo85dingzhen.github.io/Edu-Eat/data/health.json) matches the current revision and is under 25 minutes old. A missing or unreadable report triggers a build. The target is roughly two builds an hour. [GitHub can delay or skip scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+
+A temporary network failure gets a retry. If a public calendar stays unavailable, its previously published sessions can remain for up to 24 hours from the last successful fetch. A sign-in page or a 401, 403 or 410 response clears that feed from the new build. The browser removes ended sessions, marks the snapshot **Delayed** after 90 minutes and stops showing it after three days.
+
+The Actions summary reports failed calendars and New York counts. A build with no sessions or more than 20% of its calendars failing stops before upload. The last deployment remains available. To recover after a service outage, run **Deploy map to GitHub Pages** from [Actions](https://github.com/Jo85dingzhen/Edu-Eat/actions/workflows/pages.yml), then check the report timestamp and failed calendar names.
+
+### New York
+
+- [NYU Engage](https://engage.nyu.edu/events) and [NarwhalNation](https://narwhalnation.newschool.edu/events) expose public student events and organizer food tags. NYU's own club listing takes priority over a duplicate university calendar entry.
+- [Columbia Athletics](https://gocolumbialions.com/calendar), [BMCC Athletics](https://bmccathletics.com/calendar) and the [Barnard Center for Research on Women](https://bcrw.barnard.edu/events/) contribute sessions with known venues. [Columbia Arts](https://artsinitiative.columbia.edu/events/) off-campus picks appear under **City**.
+- [The Museum at FIT](https://www.fitnyc.edu/museum/exhibitions/index.php) uses the exhibition date range and [published gallery hours](https://www.fitnyc.edu/museum/visit/index.php). Check special closures with the museum. Free museum admission alone never earns a food label.
+- The NYC-specific venue aliases and parsers live in [nyc.py](backend/nyc.py). They use organizer coordinates and [NYC Planning GeoSearch](https://geosearch.planninglabs.nyc/) lookups for published building addresses. The app skips unknown locations.
 
 ## Map key
 

@@ -95,8 +95,20 @@ class CalendarCache:
             if (region == "new-york" and engage and not engage["error"] and engage["updated"]
                     and now - engage["updated"] < timedelta(hours=24)):
                 original = {e["url"] for e in engage["events"] if not e["allDay"]}
-            # Prefer a live copy over stale rows shared by multiple calendars.
-            for name, state in sorted(self.state.items(), key=lambda pair: pair[1]["error"]):
+                # LiveWhale turns long Engage listings into a separate all-day
+                # copy every day. Apply the same three-day limit as Engage.
+                days = {}
+                for item in self.state.get("NYU Events", {}).get("events", []):
+                    if item["allDay"] and item["url"].startswith("https://engage.nyu.edu/event/"):
+                        days.setdefault(item["url"], set()).add(item["start"][:10])
+                original.update(link for link, dates in days.items() if len(dates) > 3)
+            # When both NYU calendars publish a session, keep Engage's organizer
+            # and food perks. A fresh copy always wins over a cached one.
+            def priority(pair):
+                name, state = pair
+                return state["error"], name != "NYU Engage"
+
+            for name, state in sorted(self.state.items(), key=priority):
                 if region and self.region(name) != region:
                     continue
                 updated = state["updated"]

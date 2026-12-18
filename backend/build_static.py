@@ -10,11 +10,12 @@ stale-on-error rule the local server uses.
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 if __package__:
@@ -29,7 +30,9 @@ else:
 
 def restore(cache, site, now):
     """Reuse the last published events for every source that failed this run."""
-    for region in {cache.region(n) for n, s in cache.state.items() if s["error"]}:
+    failed = {cache.region(n) for n, s in cache.state.items() if s["error"] and not s.get("restricted")}
+
+    def recover(region):
         try:
             old = json.loads(get(f"{site}/data/{region}.json"))
             if old.get("region") != region:
@@ -37,6 +40,9 @@ def restore(cache, site, now):
             restore_region(cache, old, now)
         except Exception as error:
             print(f"No previous snapshot for {region} ({type(error).__name__})", file=sys.stderr)
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(recover, failed))
 
 
 def archived_event(item, name, region):
@@ -117,7 +123,7 @@ def copy_public(out):
             raise ValueError("Use an empty directory or a previous EduEat build")
         previous = json.loads(manifest.read_text(encoding="utf-8"))
         calendars = {f"data/{area['id']}.json" for area in previous if re.fullmatch("[a-z0-9-]+", area["id"])}
-        owned = set(PUBLIC_FILES) | calendars | {"data/regions.json", ".nojekyll"}
+        owned = set(PUBLIC_FILES) | calendars | {"data/regions.json", "data/health.json", ".nojekyll"}
         for entry in out.rglob("*"):
             if entry.is_symlink() or (not entry.is_dir() and entry.relative_to(out).as_posix() not in owned):
                 raise ValueError("Build directory contains unrelated files")
@@ -131,6 +137,30 @@ def copy_public(out):
         shutil.copyfile(source, target)
     (out / ".nojekyll").touch()
     stamp(out)
+
+
+def quality_report(index, cache, now):
+    """Report partial failures and block broad outages before uploading to Pages."""
+    failed = sorted(name for name, state in cache.state.items() if state["error"])
+    count = len(cache.state)
+    total = sum(a["count"] for a in index)
+    ready = total > 0 and len(failed) * 5 <= count
+    report = dict(built=now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), regions=len(index), calendars=count,
+                  failed=failed, events=total, ready=ready, revision=os.getenv("GITHUB_SHA"))
+    if failed:
+        print("::warning::Calendar failures: " + ", ".join(failed))
+    if not ready:
+        print("::error::Empty map or more than 20% of calendars failed. Keeping the previous deployment.")
+    if summary := os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as out:
+            print(f"### {total} sessions across {len(index)} cities", file=out)
+            print(f"{count - len(failed)} of {count} calendars updated successfully.", file=out)
+            if failed:
+                print("\nFailed calendars: " + ", ".join(failed), file=out)
+            for area in index:
+                if area["id"] == "new-york":
+                    print("\n**New York** · " + " · ".join(f"{k} {n}" for k, n in area["counts"].items()), file=out)
+    return report
 
 
 def build(out, previous=None):
@@ -165,7 +195,9 @@ def build(out, previous=None):
         print(f"{area['id']}: {area['count']} events" + (f", failed: {failed}" if failed else ""))
     dump(out / "data" / "regions.json", index)
     print(f"{len(index)} regions, {len(SOURCES)} calendars, {total} upcoming events")
-    return total
+    report = quality_report(index, cache, now)
+    dump(out / "data" / "health.json", report)
+    return total if report["ready"] else 0
 
 
 if __name__ == "__main__":

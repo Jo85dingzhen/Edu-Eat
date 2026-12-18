@@ -440,11 +440,12 @@ def event(
     if food:
         for sentence in re.split(r"(?<=[.!?])\s+", summary):
             if food_label(sentence) == food:
-                note = (
-                    sentence
-                    if len(sentence) <= 120
-                    else sentence.split(",")[0][:110] + "…"
-                )
+                # A truncated lead-in like "Relax…" loses the actual offer.
+                if len(sentence) <= 120:
+                    note = sentence
+                else:
+                    clauses = re.split(r"[,;]|(?<=[!?])", sentence)
+                    note = next((s.strip() for s in clauses if len(s) <= 120 and food_label(s) == food), "")
                 break
         if free_food and not note:
             note = "The organizer lists free food as a perk."
@@ -898,11 +899,20 @@ for region_id, _, school, provider, host in FEEDS:
     SOURCE_CAMPUS[name] = school
 
 SOURCES["Columbia Irving Medical Center"] = (nyc.MED, lambda today: columbia(today, True), "new-york")
-SOURCES["NYU Engage"] = (
-    "https://engage.nyu.edu/events",
-    lambda today: calendar_events("https://engage.nyu.edu/events.ics", "NYU", today, "new-york"),
-    "new-york",
-)
+SOURCES["NYU Engage"] = engage_source("https://engage.nyu.edu", "NYU", "new-york")
+
+
+def nyc_source(home, campus, adapter):
+    def load(today):
+        for row in adapter(get, today, DAYS):
+            yield event(campus, region="new-york", **row)
+    return home, load, "new-york"
+
+
+SOURCES["Barnard Center for Research on Women"] = nyc_source(nyc.BCRW, "Barnard", nyc.barnard)
+SOURCES["The Museum at FIT"] = nyc_source(nyc.FIT, "FIT", nyc.exhibitions)
+SOURCE_CAMPUS.update({"Barnard Center for Research on Women": "Barnard", "The Museum at FIT": "FIT"})
+
 
 def library_source(metro, site, audiences):
     def load(today):
@@ -913,6 +923,7 @@ def library_source(metro, site, audiences):
 
 
 CITY_SOURCES = {
+    "Columbia Arts · Off Campus": nyc_source(nyc.ARTS, "City", nyc.arts),
     "Carnegie Museum of Natural History": (
         "https://carnegiemnh.org/events/",
         lambda today: museum(),

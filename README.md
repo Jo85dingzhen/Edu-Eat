@@ -1,227 +1,57 @@
-# EduEat · Free food & campus events map
+# EduEat
 
-**Live site: <https://jo85dingzhen.github.io/Edu-Eat/>**
+Find campus events with free food, see where they happen and check the original listing before you walk over.
 
-Find free food on and near campus, and the club meetings, talks and campus events that come with it, on a map covering 98 college towns and cities in all 50 states and DC. Start from your location or search a place, filter by what you are after, save an event and open the original listing. On macOS, launch **Open-EduEat.command**. See [map setup and sources](MAP.md) for other platforms and data coverage.
+**[Open the map](https://jo85dingzhen.github.io/Edu-Eat/)** · [New York](https://jo85dingzhen.github.io/Edu-Eat/?city=new-york) · [Pitt](https://jo85dingzhen.github.io/Edu-Eat/?city=pittsburgh&campus=Pitt) · [CMU](https://jo85dingzhen.github.io/Edu-Eat/?city=pittsburgh&campus=CMU) · [Refresh status](https://jo85dingzhen.github.io/Edu-Eat/data/health.json)
 
-## Original CampusFeeds mobile prototype
+[![EduEat in New York with campus labels, a free food filter and events beside the map](docs/new-york.png)](https://jo85dingzhen.github.io/Edu-Eat/?city=new-york)
 
-A full-stack MVP application that helps students at UPitt and CMU find free food and academic events on campus.
+*New York, December 2026 · [Mobile view](docs/new-york-mobile.png) · Map by [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/) with [OpenStreetMap data](https://www.openstreetmap.org/copyright).*
 
-## 🎯 Project Overview
+## Try it between classes
 
-**CampusFeeds** is designed with a "Hunger-Driven Design" philosophy to make it easy for students to discover:
-- 🍕 Free food events
-- 📚 Academic seminars and talks
-- 🎉 Student organization activities
-- 🏆 Competitions and hackathons
+1. Search for a school or choose **Use my location**. A city view highlights the campuses together. Select one to focus on its buildings and events.
+2. Pick **Today** or **Now**. **Free food** requires an explicit offer or an organizer tag. **Any food** also includes listings where food is provided but the price is unclear.
+3. Open a pin for the venue, walking directions and organizer link. Check registration and eligibility there. Bookmarks stay in your browser.
 
-## 🏗️ Tech Stack
+## Coverage
 
-### Backend
-- **Framework**: FastAPI (Python 3.9+)
-- **Database**: PostgreSQL
-- **API**: RESTful with JSON responses
-- **AI Parsing**: Simulated LLM using regex and keyword matching
+The map brings together **189 public calendars** for **123 schools** in **98 cities and college towns** across all 50 states and DC. It shows the next 14 days. The wider college directory also helps you find nearby listings or a school's own website. Some schools have no public events during breaks.
 
-### Frontend
-- **Framework**: Flutter (Dart)
-- **State Management**: Provider
-- **Design**: Material Design 3 with custom "Hunger-Driven" theme
-- **Primary Color**: Orange (#FF5722)
+In [New York](https://jo85dingzhen.github.io/Edu-Eat/?city=new-york), switch between NYU, Columbia, Barnard, The New School and seven other campuses. Choose **City** for nearby parks, museums, arts events and Luma listings. Select the update time to see which sources responded and when.
 
-## 📁 Project Structure
+## How it works
 
-```
-Edu Eat/
-├── backend/
-│   ├── main.py              # FastAPI application with mock AI parser
-│   ├── schema.sql           # PostgreSQL database schema
-│   └── requirements.txt     # Python dependencies
-│
-├── frontend/
-│   ├── lib/
-│   │   ├── main.dart                    # App entry point
-│   │   ├── models/
-│   │   │   └── event.dart              # Event data model
-│   │   ├── services/
-│   │   │   └── api_service.dart        # HTTP client for backend API
-│   │   ├── providers/
-│   │   │   └── events_provider.dart    # State management (Provider)
-│   │   ├── theme/
-│   │   │   └── app_theme.dart          # App theming and colors
-│   │   ├── screens/
-│   │   │   └── home_screen.dart        # Main feed screen
-│   │   └── widgets/
-│   │       └── event_card.dart         # Reusable event card component
-│   ├── pubspec.yaml                    # Flutter dependencies
-│   └── android/ios/                    # Platform-specific code
-│
-└── README.md                           # This file
+| Stage | What happens |
+| --- | --- |
+| [Collect](backend/campus.py) | Python reads public calendars, iCal feeds and organizer listings without a login. |
+| [Locate](backend/nyc.py) | Published coordinates and campus building names place sessions on the map. Private addresses, unknown venues and virtual-only listings are skipped. |
+| [Reconcile](backend/map_app.py) | Local times, duplicate sessions and expired events are resolved before publishing. |
+| [Publish](.github/workflows/pages.yml) | GitHub Actions runs tests and checks the snapshot before GitHub Pages serves one JSON file per city. |
+| [Explore](backend/web/) | JavaScript, Leaflet and MapLibre render the map, filters and saved events. |
+
+Updates target about 30 minutes. GitHub scheduling can run late. The map flags delayed or partial results. See [calendar sources and recovery](MAP.md) or the [latest builds](https://github.com/Jo85dingzhen/Edu-Eat/actions/workflows/pages.yml).
+
+## Run locally
+
+Use Python 3.11 or later. The map requires internet access and works without a database or API keys.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/map-requirements.txt
+python backend/map_app.py
 ```
 
-## 🚀 Getting Started
+Visit [localhost:8787](http://127.0.0.1:8787/). On macOS you can also open **Open-EduEat.command**. On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
 
-### Backend Setup
+### Test and build
 
-1. **Install Python dependencies**:
-   ```bash
-   cd backend
-   pip install -r requirements.txt
-   ```
-
-2. **Set up PostgreSQL database**:
-   ```bash
-   # Create database
-   createdb campusfeeds
-   
-   # Run schema
-   psql campusfeeds < schema.sql
-   ```
-
-3. **Start FastAPI server**:
-   ```bash
-   python main.py
-   ```
-   Server will run on `http://localhost:8000`
-
-4. **Test the API**:
-   - Visit http://localhost:8000/docs for interactive Swagger UI
-   - Visit http://localhost:8000/health for health check
-
-### Frontend Setup
-
-1. **Install Flutter** (if not already installed):
-   ```bash
-   flutter pub global activate fvm
-   fvm install 3.16.0
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   cd frontend
-   flutter pub get
-   ```
-
-3. **Run the app**:
-   ```bash
-   flutter run
-   ```
-
-## 📊 Database Schema
-
-The `events` table stores information about university events with free food:
-
-```sql
-CREATE TABLE events (
-  id UUID PRIMARY KEY,
-  title TEXT NOT NULL,
-  description TEXT,
-  location_name TEXT,
-  start_time TIMESTAMP,
-  
-  -- Food Classification
-  has_free_food BOOLEAN,
-  food_tier TEXT,              -- 'Full Meal', 'Light Snack', 'Beverage Only'
-  food_items TEXT[],           -- e.g., ['Pizza', 'Salad']
-  
-  -- Tags and Access
-  tags TEXT[],                 -- e.g., ['Vegetarian', 'Public Open']
-  
-  -- Embedding for recommendations
-  embedding vector(1536)
-);
+```sh
+python -m unittest discover -s backend/tests
+python backend/build_static.py _site
 ```
 
-## 🧠 Mock AI Parser Logic
+The tests use offline fixtures. The static build fetches all public feeds. To suggest a missing school or report an incorrect event, [open an issue](https://github.com/Jo85dingzhen/Edu-Eat/issues/new) with the city, campus and public organizer URL. Omit personal details and private invitations.
 
-The backend includes a simulated LLM parser that extracts event information from text descriptions:
-
-### Food Tier Detection
-- **Full Meal**: Pizza, Sandwiches, Tacos, Pasta, Lunch, Dinner
-- **Light Snack**: Cookies, Bagels, Donuts, Muffins
-- **Beverage Only**: Coffee, Tea, Juice, Soda
-
-### Tag Classification
-- **Dietary**: Vegetarian, Vegan, Gluten-Free, Nut-Free
-- **Access**: Public Open, PhD Students Only, Faculty & Staff Only
-- **Event Type**: Academic Event, Student Organization, Competition
-
-Example:
-```
-Input: "Free pizza for all grad students at the ML seminar. Vegetarian options available."
-Output:
-{
-  "has_free_food": true,
-  "food_tier": "Full Meal",
-  "food_items": ["Pizza"],
-  "tags": ["Vegetarian", "PhD Students Only", "Academic Event"]
-}
-```
-
-## 🎨 Frontend Design Philosophy
-
-### "Hunger-Driven Design"
-- **Primary Color**: Orange (#FF5722) for appetite stimulation
-- **Typography**: Bold, clear headings
-- **Layout**: Food-first design with large food emojis
-
-### Event Card Component
-The main UI component displays:
-1. **Header**: Large Emoji + Food Item Name (e.g., "🍕 Pizza & Wings")
-2. **Sub-header**: Location & Distance
-3. **Tag Rail**: Horizontal scrollable tags with color coding:
-   - Green: Dietary restrictions
-   - Red: Access restrictions
-   - Blue: Public/Open access
-   - Purple: Event types
-4. **Footer**: Academic title in small gray text
-
-## 🔌 API Endpoints
-
-### Events
-- `GET /events` - Get all events with optional filters
-- `GET /events/{event_id}` - Get a specific event
-- `GET /events/filter/by-tag?tag=...` - Filter by tag
-
-### Analysis
-- `POST /analyze` - Analyze raw event text and extract structure
-
-### Utility
-- `GET /health` - Health check
-- `GET /stats` - Event statistics
-
-## 💾 Sample Data
-
-The backend includes 5 sample events:
-1. Computer Vision Seminar - PhD event with pizza
-2. ACM Club Social Mixer - All students, full meal
-3. Faculty & Staff Coffee Hour - Light snacks
-4. Machine Learning Hackathon - Competition with full meal
-5. Economics Club Meeting - Light snacks
-
-## 🚧 Future Enhancements
-
-- [ ] Real LLM integration (GPT-4, Claude, etc.)
-- [ ] Vector embeddings for event recommendations
-- [ ] Location-based filtering with maps
-- [ ] User authentication and preferences
-- [ ] Event notifications
-- [ ] Social features (bookmarks, sharing)
-- [ ] Admin dashboard for event creation
-- [ ] Real-time event updates
-
-## 📝 Notes
-
-- The current implementation uses mock data for demonstration
-- The frontend connects to `http://localhost:8000` by default
-- For production, use environment variables for API URLs
-- The regex-based parser is sufficient for MVP; upgrade to real LLM for production
-
-## 👥 Contributors
-
-Built with ❤️ for students who love free food!
-
-## 📄 License
-
-MIT License - Feel free to use and modify for your campus!
+The original [CampusFeeds mobile prototype](docs/campusfeeds.md) is archived separately from the live map.

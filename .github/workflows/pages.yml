@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "12,42 * * * *" # refresh the public calendar snapshot
+    - cron: "7,22,37,52 * * * *" # Check freshness before fetching calendars.
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      refresh: ${{ steps.check.outputs.refresh }}
+    steps:
+      - id: check
+        name: Skip only a recent, healthy scheduled refresh
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          refresh=true
+          if [[ "$EVENT" == schedule ]]; then
+            url="https://jo85dingzhen.github.io/Edu-Eat/data/health.json"
+            if curl -fsS --max-time 12 "$url?run=$GITHUB_RUN_ID" |
+              jq -se --arg sha "$GITHUB_SHA" '
+                length == 1 and (.[0] | .ready == true and .revision == $sha and
+                  ((now - (.built | fromdateiso8601)) | . >= 0 and . < 1500))
+              ' >/dev/null; then
+              refresh=false
+            fi
+          fi
+          echo "refresh=$refresh" >> "$GITHUB_OUTPUT"
+
   deploy:
+    needs: freshness
+    if: needs.freshness.outputs.refresh == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -32,10 +59,13 @@ jobs:
           cache-dependency-path: backend/map-requirements.txt
       - run: python -m pip install -r backend/map-requirements.txt
       - run: python -m unittest discover -s backend/tests
+      - run: node --check backend/web/app.js && node --check backend/web/campuses.js
       - id: pages
         uses: actions/configure-pages@v6
-      - name: Build site and calendar snapshot
-        run: python backend/build_static.py _site --previous "${{ steps.pages.outputs.base_url }}"
+      - name: Build and validate calendar snapshot
+        env:
+          PREVIOUS: ${{ steps.pages.outputs.base_url }}
+        run: python backend/build_static.py _site --previous "$PREVIOUS"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

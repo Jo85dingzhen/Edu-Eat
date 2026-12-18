@@ -47,6 +47,12 @@ CHANNELS = {
         ("Instagram · @lifeatcmu", "https://www.instagram.com/lifeatcmu/"),
         ("Instagram · @cmulibraries", "https://www.instagram.com/cmulibraries/"),
     ],
+    "Columbia": [
+        ("Arts Initiative", "https://artsinitiative.columbia.edu/events/"),
+        ("School of the Arts", "https://arts.columbia.edu/events"),
+    ],
+    "Barnard": [("Barnard Library", "https://library.barnard.edu/events")],
+    "The New School": [("Public programs", "https://events.newschool.edu/")],
     "NYU": [
         ("Instagram · @nyucabs", "https://www.instagram.com/nyucabs/"),
     ],

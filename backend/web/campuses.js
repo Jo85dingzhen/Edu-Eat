@@ -1,7 +1,7 @@
 'use strict';
 
 // Campus color is tied to the city selector, never to the current event results.
-const campusColors = ['#2552b8', '#bb2d49', '#7850ac', '#007979', '#ad581a', '#086c9e', '#8c4076', '#4654a2', '#527129', '#8b4b43'];
+const campusColors = ['#2552b8', '#bb2d49', '#7850ac', '#007979', '#ad581a', '#086c9e', '#8c4076', '#4654a2', '#527129', '#8b4b43', '#116585'];
 const campusColor = (area, label) => campusColors[area.schools.indexOf(label) % campusColors.length];
 
 class CampusLayer {
