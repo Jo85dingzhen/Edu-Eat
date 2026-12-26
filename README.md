@@ -8,11 +8,17 @@
 
 EduEat brings university calendars, student organization listings and city events together on one map. Compare what’s happening between classes, see which organizers explicitly offer free food and check the original listing before you head out. No account is required.
 
-**[Open the live map](https://jo85dingzhen.github.io/Edu-Eat/)** · [Watch the 24-second tour](https://jo85dingzhen.github.io/Edu-Eat/edueat.mp4) · [Browse the source guide](MAP.md) · [Check feed health](https://jo85dingzhen.github.io/Edu-Eat/data/health.json)
+**[Open the live map](https://jo85dingzhen.github.io/Edu-Eat/)** · [Source guide](MAP.md) · [Feed health](https://jo85dingzhen.github.io/Edu-Eat/data/health.json)
 
-[![Play the EduEat tour. Switch between Pitt and CMU, filter for free food in New York and save a matcha event on mobile.](docs/edueat-poster.jpg)](https://jo85dingzhen.github.io/Edu-Eat/edueat.mp4)
+## EduEat in 24 seconds
 
-*The tour uses December 2026 listings. For current availability, open the live map. [Desktop preview](docs/new-york.png) · [Mobile preview](docs/new-york-mobile.png)*
+Switch between Pitt and CMU, then follow a free matcha listing in New York from the map to your saved events.
+
+https://github.com/user-attachments/assets/84ac5688-41c3-4eb6-a3be-51b75527bd94
+
+[Watch in full HD](https://jo85dingzhen.github.io/Edu-Eat/edueat.mp4) · [Desktop preview](docs/new-york.png) · [Mobile preview](docs/new-york-mobile.png)
+
+*Filmed with December 2026 listings. Check the live map for current offers.*
 
 ## Explore the map
 
