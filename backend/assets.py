@@ -5,7 +5,7 @@ from pathlib import Path
 WEB = Path(__file__).with_name("web")
 PUBLIC_FILES = (
     "index.html", "style.css", "app.js", "icons.svg", "logo.svg", "campus-scene.svg",
-    "schools.json", "areas.json", "campuses.js", "directory.js",
+    "edueat.mp4", "schools.json", "areas.json", "campuses.js", "directory.js",
     "fonts/inter-LICENSE", "fonts/inter.woff2", "fonts/manrope-LICENSE", "fonts/manrope.woff2",
     "vendor/lucide-LICENSE", "vendor/leaflet/LICENSE",
     "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js",
